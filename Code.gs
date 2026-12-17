@@ -21,7 +21,7 @@ const CONFIG = {
 };
 
 const TABLES = {
-  Users: ['id', 'username', 'name', 'klass', 'role', 'status', 'salt', 'hash', 'tokenVer', 'avatar', 'bio', 'createdAt'],
+  Users: ['id', 'username', 'name', 'klass', 'role', 'status', 'salt', 'hash', 'tokenVer', 'avatar', 'bio', 'createdAt', 'studentId', 'mustChange'],
   Trips: ['id', 'title', 'place', 'startDate', 'endDate', 'teacher', 'levels', 'students', 'goal', 'status', 'createdBy', 'createdAt', 'stops'],
   Posts: ['id', 'tripId', 'userId', 'place', 'visitedAt', 'caption', 'learned', 'photos', 'createdAt', 'editedAt'],
   Comments: ['id', 'postId', 'userId', 'text', 'createdAt'],
@@ -65,13 +65,13 @@ function setup() {
   Logger.log('โฟลเดอร์ใน Drive: https://drive.google.com/drive/folders/' + p.getProperty('FOLDER_ID'));
 }
 
-/** ลืมรหัสผ่าน admin ให้เรียกฟังก์ชันนี้ แล้วดูรหัสใหม่ในบันทึกการดำเนินการ */
+/** ลืมรหัสผ่านผู้ดูแล ให้เรียกฟังก์ชันนี้ แล้วดูรหัสใหม่ในบันทึกการดำเนินการ */
 function resetAdminPassword() {
-  const admin = read_('Users', true).filter(function (u) { return u.username === 'admin'; })[0];
-  if (!admin) throw new Error('ไม่พบบัญชี admin ให้เรียก setup ก่อน');
+  const admin = read_('Users', true).filter(function (u) { return u.role === 'admin'; })[0];
+  if (!admin) throw new Error('ไม่พบบัญชีผู้ดูแล ให้เรียก setup ก่อน');
   const pw = randomCode_(10);
-  withLock_(function () { setPassword_(admin, pw); });
-  Logger.log('รหัสผ่านใหม่ของ admin: ' + pw);
+  withLock_(function () { setPassword_(admin, pw, ''); });
+  Logger.log('ชื่อผู้ใช้: ' + admin.username + '   รหัสผ่านใหม่: ' + pw);
 }
 
 /* ───────────── จุดรับคำขอ ───────────── */
@@ -89,6 +89,9 @@ function doPost(e) {
     }
     if (!Object.prototype.hasOwnProperty.call(ROUTES, req.action)) fail_('ไม่รู้จักคำสั่งนี้');
     const me = auth_(req.token);
+    if (me.mustChange === '1' && req.action !== 'start' && req.action !== 'changePassword') {
+      fail_('ตั้งรหัสผ่านใหม่ก่อนเริ่มใช้งาน', 'MUST_CHANGE');
+    }
     return json_({ ok: true, data: ROUTES[req.action](req, me) });
   } catch (err) {
     if (err.isUser) return json_({ ok: false, error: err.message, code: err.code || '' });
@@ -98,20 +101,19 @@ function doPost(e) {
 }
 
 const ROUTES = {
-  start: function (r, me) { return { me: publicUser_(me), trips: trips_() }; },
+  start: function (r, me) { return { me: selfUser_(me), trips: trips_() }; },
   feed: feed_, comments: comments_, profile: profile_, image: image_,
   saveTrip: saveTrip_, deleteTrip: deleteTrip_,
   uploadPhoto: uploadPhoto_, createPost: createPost_, editPost: editPost_, deletePost: deletePost_,
   like: like_, comment: comment_, deleteComment: deleteComment_,
   saveProfile: saveProfile_, changePassword: changePassword_,
-  users: users_, setUser: setUser_, setCodes: setCodes_
+  users: users_, setUser: setUser_, importUsers: importUsers_, setCodes: setCodes_
 };
 
 /* ───────────── บัญชีผู้ใช้ ───────────── */
 
 function register_(r) {
-  const username = String(r.username || '').trim().toLowerCase();
-  if (!/^[a-z0-9._]{3,20}$/.test(username)) fail_('ชื่อผู้ใช้ต้องเป็น a-z, 0-9, จุด หรือขีดล่าง ยาว 3-20 ตัว');
+  const username = username_(r.username);
   const name = text_(r.name, 60, 'ชื่อที่แสดง', true);
   const klass = text_(r.klass, 40, 'ชั้นหรือตำแหน่ง');
   checkPassword_(r.password);
@@ -125,12 +127,10 @@ function register_(r) {
 
   const user = newUser_(username, name, klass, role, r.password);
   withLock_(function () {
-    if (read_('Users', true).some(function (u) { return u.username === username; })) {
-      fail_('ชื่อผู้ใช้ "' + username + '" มีคนใช้แล้ว ลองชื่ออื่น');
-    }
+    usernameFree_(username, '');
     append_('Users', user);
   });
-  return { token: makeToken_(user), me: publicUser_(user), trips: trips_() };
+  return { token: makeToken_(user), me: selfUser_(user), trips: trips_() };
 }
 
 function login_(r) {
@@ -142,30 +142,53 @@ function login_(r) {
     fail_('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
   }
   if (u.status !== 'active') fail_('บัญชีนี้ถูกระงับ ติดต่อผู้ดูแลระบบ');
-  return { token: makeToken_(u), me: publicUser_(u), trips: trips_() };
+  return { token: makeToken_(u), me: selfUser_(u), trips: trips_() };
 }
 
 function saveProfile_(r, me) {
-  const patch = {
-    name: text_(r.name, 60, 'ชื่อที่แสดง', true),
-    klass: text_(r.klass, 40, 'ชั้นหรือตำแหน่ง'),
-    bio: text_(r.bio, 160, 'แนะนำตัว')
-  };
+  const patch = { username: username_(r.username, me), bio: text_(r.bio, 160, 'แนะนำตัว') };
+  if (!me.studentId) { // ชื่อจริงและชั้นของบัญชีที่โรงเรียนสร้างให้ แก้เองไม่ได้
+    patch.name = text_(r.name, 60, 'ชื่อที่แสดง', true);
+    patch.klass = text_(r.klass, 40, 'ชั้นหรือตำแหน่ง');
+  }
   if (r.avatar) patch.avatar = openRef_(r.avatar, me);
-  withLock_(function () { update_('Users', me.id, patch); });
+  withLock_(function () { usernameFree_(patch.username, me.id); update_('Users', me.id, patch); });
   if (patch.avatar && me.avatar) trash_([me.avatar]);
-  return publicUser_(Object.assign({}, me, patch));
+  return selfUser_(Object.assign({}, me, patch));
 }
 
+/** เปลี่ยนรหัสผ่าน; ครั้งแรกไม่ต้องถามรหัสเดิมซ้ำ และตั้งชื่อผู้ใช้ใหม่พร้อมกันได้ */
 function changePassword_(r, me) {
-  throttleCheck_('login:' + me.username, 8);
-  if (hashPassword_(String(r.current || ''), me.salt) !== me.hash) {
-    throttleHit_('login:' + me.username);
-    fail_('รหัสผ่านปัจจุบันไม่ถูกต้อง');
+  const first = me.mustChange === '1';
+  if (!first) {
+    throttleCheck_('login:' + me.username, 8);
+    if (hashPassword_(String(r.current || ''), me.salt) !== me.hash) {
+      throttleHit_('login:' + me.username);
+      fail_('รหัสผ่านปัจจุบันไม่ถูกต้อง');
+    }
   }
   checkPassword_(r.password);
-  const u = withLock_(function () { return setPassword_(me, r.password); });
-  return { token: makeToken_(u) };
+  if (me.studentId && r.password.indexOf(me.studentId) >= 0) fail_('รหัสผ่านใหม่ต้องไม่มีรหัสประจำตัวนักเรียนอยู่ข้างใน');
+  const username = first && r.username ? username_(r.username, me) : me.username;
+  const u = withLock_(function () {
+    usernameFree_(username, me.id);
+    return setPassword_(Object.assign({}, me, { username: username }), r.password, '');
+  });
+  return { token: makeToken_(u), me: selfUser_(u) };
+}
+
+function username_(v, me) {
+  const s = String(v || '').trim().toLowerCase();
+  if (!/^[a-z0-9._]{3,20}$/.test(s)) fail_('ชื่อผู้ใช้ต้องเป็น a-z, 0-9, จุด หรือขีดล่าง ยาว 3-20 ตัว');
+  if (s.indexOf('admin') >= 0 && !(me && me.role === 'admin')) fail_('ชื่อผู้ใช้นี้สงวนไว้ ลองชื่ออื่น');
+  return s;
+}
+
+/** เรียกใต้ล็อกเท่านั้น */
+function usernameFree_(username, myId) {
+  if (read_('Users', true).some(function (u) { return u.username === username && u.id !== myId; })) {
+    fail_('ชื่อผู้ใช้ "' + username + '" มีคนใช้แล้ว ลองชื่ออื่น');
+  }
 }
 
 function profile_(r) {
@@ -186,7 +209,7 @@ function users_(r, me) {
   need_(me.role === 'admin');
   return {
     users: read_('Users').map(function (u) {
-      return Object.assign(publicUser_(u), { id: u.id, status: u.status });
+      return Object.assign(publicUser_(u), { id: u.id, status: u.status, studentId: u.studentId, mustChange: u.mustChange === '1' });
     }),
     codes: { student: prop_('STUDENT_CODE'), teacher: prop_('TEACHER_CODE') }
   };
@@ -199,7 +222,7 @@ function setUser_(r, me) {
     const u = byId_('Users', r.id);
     if (r.resetPassword) {
       const pw = randomCode_(8);
-      setPassword_(u, pw);
+      setPassword_(u, pw, '1');
       return { password: pw };
     }
     const patch = {};
@@ -208,6 +231,42 @@ function setUser_(r, me) {
     update_('Users', u.id, patch);
     return {};
   });
+}
+
+/**
+ * สร้างบัญชีนักเรียนจากรายชื่อ ครั้งละไม่เกิน 20 คน (หน้าเว็บแบ่งส่งให้)
+ * รหัสผ่านแรก = รหัสประจำตัวนักเรียน และต้องเปลี่ยนเมื่อเข้าครั้งแรก
+ */
+function importUsers_(r, me) {
+  need_(me.role === 'admin');
+  const rows = Array.isArray(r.rows) ? r.rows.slice(0, 20) : [];
+  const have = {}, errors = [], users = [];
+  let skipped = 0;
+  read_('Users', true).forEach(function (u) { if (u.studentId) have[u.studentId] = true; });
+  rows.forEach(function (x) {
+    try {
+      const sid = String(x.studentId || '').trim();
+      if (!/^\d{5}$/.test(sid)) fail_('รหัสประจำตัวต้องเป็นตัวเลข 5 หลัก');
+      if (have[sid]) { skipped++; return; }
+      const u = newUser_(username_(x.username), text_(x.name, 60, 'ชื่อจริง', true), text_(x.klass, 40, 'ชั้น'), 'student', sid);
+      u.studentId = sid;
+      u.mustChange = '1';
+      have[sid] = true;
+      users.push(u);
+    } catch (e) { if (!e.isUser) throw e; errors.push(String(x.name || '') + ': ' + e.message); }
+  });
+  const added = withLock_(function () {
+    const names = {}, sids = {};
+    read_('Users', true).forEach(function (u) { names[u.username] = true; if (u.studentId) sids[u.studentId] = true; });
+    const ok = users.filter(function (u) {
+      if (sids[u.studentId]) { skipped++; return false; }
+      if (names[u.username]) { errors.push(u.name + ': ชื่อผู้ใช้ "' + u.username + '" มีคนใช้แล้ว'); return false; }
+      return (names[u.username] = sids[u.studentId] = true);
+    });
+    if (ok.length) appendAll_('Users', ok);
+    return ok.length;
+  });
+  return { added: added, skipped: skipped, errors: errors };
 }
 
 /** สุ่มรหัสเข้าร่วมชุดใหม่ (ใช้เมื่อรหัสเดิมหลุดออกไป) */
@@ -544,11 +603,14 @@ function touch_(name) {
   CacheService.getScriptCache().put('v:' + name, randomCode_(8), 21600);
 }
 
-function append_(name, obj) {
+function append_(name, obj) { appendAll_(name, [obj]); }
+
+function appendAll_(name, list) {
   const sh = sheet_(name), cols = TABLES[name], row = sh.getLastRow() + 1;
-  if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 200);
-  sh.getRange(row, 1, 1, cols.length).setNumberFormat('@')
-    .setValues([cols.map(function (c) { return cell_(obj[c]); })]);
+  const short = row + list.length - 1 - sh.getMaxRows();
+  if (short > 0) sh.insertRowsAfter(sh.getMaxRows(), short + 200);
+  sh.getRange(row, 1, list.length, cols.length).setNumberFormat('@')
+    .setValues(list.map(function (obj) { return cols.map(function (c) { return cell_(obj[c]); }); }));
   touch_(name);
 }
 
@@ -609,9 +671,9 @@ function newUser_(username, name, klass, role, pw) {
 }
 
 /** เปลี่ยนรหัสแล้ว tokenVer เปลี่ยนตาม ทุกเครื่องที่เข้าสู่ระบบค้างไว้จะหลุด */
-function setPassword_(u, pw) {
+function setPassword_(u, pw, mustChange) {
   const salt = Utilities.getUuid();
-  const patch = { salt: salt, hash: hashPassword_(pw, salt), tokenVer: randomCode_(6) };
+  const patch = { username: u.username, salt: salt, hash: hashPassword_(pw, salt), tokenVer: randomCode_(6), mustChange: mustChange };
   update_('Users', u.id, patch);
   return Object.assign({}, u, patch);
 }
@@ -654,6 +716,10 @@ const GHOST_ = { username: '', name: 'ผู้ใช้ที่ถูกลบ
 
 function publicUser_(u) {
   return { username: u.username, name: u.name, klass: u.klass, role: u.role, avatar: u.avatar, bio: u.bio };
+}
+/** ข้อมูลบัญชีที่ส่งให้เจ้าของบัญชีเท่านั้น */
+function selfUser_(u) {
+  return Object.assign(publicUser_(u), { mustChange: u.mustChange === '1', fixedName: !!u.studentId });
 }
 function userMap_() {
   const m = {};
