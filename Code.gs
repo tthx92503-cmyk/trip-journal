@@ -492,15 +492,20 @@ function image_(r) {
 /* ───────────── ถูกใจและความคิดเห็น ───────────── */
 
 function like_(r, me) {
+  postExists_(r.postId);
   const id = r.postId + ':' + me.id;
   return withLock_(function () {
-    byId_('Posts', r.postId);
     const rows = read_('Likes', true).filter(function (l) { return l.postId === r.postId; });
     const has = rows.some(function (l) { return l.id === id; });
     if (r.on && !has) append_('Likes', { id: id, postId: r.postId, userId: me.id, createdAt: now_() });
     if (!r.on && has) remove_('Likes', function (l) { return l.id === id; });
     return { likes: rows.length + (r.on && !has ? 1 : 0) - (!r.on && has ? 1 : 0), liked: !!r.on };
   });
+}
+
+/** ตรวจจากแคชก่อน (เร็วกว่าเปิดชีตมาก) ไม่เจอจึงอ่านชีตจริง */
+function postExists_(id) {
+  if (!read_('Posts').some(function (p) { return p.id === id; })) byId_('Posts', id);
 }
 
 function comments_(r, me) {
@@ -512,7 +517,8 @@ function comments_(r, me) {
 function comment_(r, me) {
   const c = { id: newId_(), postId: r.postId, userId: me.id, text: text_(r.text, 500, 'ความคิดเห็น', true), createdAt: now_() };
   throttleCheck_('comment:' + me.id, 60);
-  withLock_(function () { byId_('Posts', r.postId); append_('Comments', c); });
+  postExists_(r.postId);
+  withLock_(function () { append_('Comments', c); });
   throttleHit_('comment:' + me.id);
   return viewComment_(c, userMap_(), me);
 }
