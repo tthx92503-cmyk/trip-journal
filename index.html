@@ -314,31 +314,53 @@ function toast(m) { $('#toast').textContent = m; clearTimeout(toastT); toastT = 
 /* ───────── ติดต่อหลังบ้าน ───────── */
 const DEMO = !API_URL;
 let token = DEMO ? 'demo' : store.get();
+/* Google รับงานพร้อมกันได้ 30 งาน ถ้าเต็มให้รอแล้วลองใหม่เอง เวลารอสุ่มต่างกันทุกเครื่องเพื่อไม่ให้กลับมาชนกันอีก
+   เฉพาะคำสั่งที่ส่งซ้ำได้โดยข้อมูลไม่ซ้อน (โพสต์และคอมเมนต์มี cid กันซ้ำ) */
+const RESEND = ['start', 'login', 'feed', 'comments', 'profile', 'image', 'users', 'like', 'comment', 'uploadPhoto', 'createPost', 'editPost', 'saveProfile'];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const newCid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), x => x.toString(16).padStart(2, '0')).join('');
 async function api(action, body = {}) {
   if (DEMO) return demoApi(action, body);
-  let out;
-  try {
-    // text/plain ทำให้เบราว์เซอร์ไม่ต้องส่ง preflight ซึ่ง Apps Script ไม่รองรับ
-    const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, action, token }) });
-    out = await res.json();
-  } catch { throw new Error('เชื่อมต่อไม่ได้ ตรวจสัญญาณอินเทอร์เน็ตแล้วลองอีกครั้ง'); }
-  if (out.ok) return out.data;
-  if (out.code === 'AUTH') signOut();
-  if (out.code === 'MUST_CHANGE' && me) { me.mustChange = true; firstView(); }
-  throw new Error(out.error);
+  for (let n = 0; ; n++) {
+    let out;
+    try {
+      // text/plain ทำให้เบราว์เซอร์ไม่ต้องส่ง preflight ซึ่ง Apps Script ไม่รองรับ
+      const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, action, token }) });
+      out = await res.json();
+    } catch { out = { code: 'NET', error: 'เชื่อมต่อไม่ได้ หรือมีคนใช้พร้อมกันมาก รอสักครู่แล้วลองอีกครั้ง' }; }
+    if (out.ok) return out.data;
+    const again = out.code === 'BUSY' || (RESEND.includes(action) && (out.code === 'NET' || out.code === 'SERVER'));
+    if (again && n < 10 && navigator.onLine !== false) {
+      if (n === 2) toast('มีคนใช้พร้อมกันมาก กำลังรอคิวให้');
+      await sleep(Math.min(15000, 1000 * 2 ** n) * (.5 + Math.random()));
+      continue;
+    }
+    if (out.code === 'AUTH') signOut();
+    if (out.code === 'MUST_CHANGE' && me) { me.mustChange = true; firstView(); }
+    throw new Error(out.error);
+  }
 }
 
 /* ───────── รูปภาพ ───────── */
 const src = (id, w = 1000) => DEMO ? id : `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w}`;
 const img = (id, w, alt = '') => id ? `<img src="${esc(src(id, w))}" data-pid="${esc(id)}" alt="${esc(alt)}" loading="lazy" referrerpolicy="no-referrer">` : '';
 const viaApi = new Map();
+let driveOk = null; // true = เคยเปิดรูปจาก Drive ได้, false = เปิดไม่ได้เลย ให้ขอผ่านหลังบ้านทันที
+let imgNow = 0; const imgWait = []; // ขอรูปผ่านหลังบ้านครั้งละ 2 ใบต่อเครื่อง ไม่แย่งคิวคนอื่น
+async function queueImg(fn) {
+  if (imgNow >= 2) await new Promise(r => imgWait.push(r)); else imgNow++;
+  try { return await fn(); } finally { imgWait.length ? imgWait.shift()() : imgNow--; }
+}
 // เปิดจาก Drive ตรง ๆ ไม่ได้ (เช่น โดเมนโรงเรียนห้ามแชร์) ให้ขอรูปผ่านหลังบ้านแทน
 document.addEventListener('error', e => {
   const el = e.target, id = el.dataset?.pid;
-  if (el.tagName !== 'IMG' || !id || DEMO || el.dataset.tried) return;
-  el.dataset.tried = 1;
-  if (!viaApi.has(id)) viaApi.set(id, api('image', { id }).catch(err => { viaApi.delete(id); throw err; }));
-  viaApi.get(id).then(d => el.src = d).catch(() => { el.alt = 'เปิดรูปไม่ได้'; });
+  if (el.tagName !== 'IMG' || !id || DEMO) return;
+  const n = el.dataset.tried = +(el.dataset.tried || 0) + 1;
+  if (n > 2) return;
+  if (n === 1 && driveOk !== false) { const u = el.src; setTimeout(() => { el.src = u + '&r=1'; }, 800 + Math.random() * 1500); return; } // Drive อาจแค่แน่นชั่วคราว
+  el.dataset.tried = 2;
+  if (!viaApi.has(id)) viaApi.set(id, queueImg(() => api('image', { id })).catch(err => { viaApi.delete(id); throw err; }));
+  viaApi.get(id).then(d => { el.src = d; driveOk ??= false; }).catch(() => { el.alt = 'เปิดรูปไม่ได้'; });
 }, true);
 
 /** ย่อรูปในเครื่องก่อนส่ง: อัปเร็วขึ้น และข้อมูลพิกัด GPS ในไฟล์จะหายไปด้วย */
@@ -486,6 +508,7 @@ function shotsHtml(p, w) {
     ${w < 1600 ? `<button class="ico big" data-act="view" aria-label="ดูรูปเต็มจอ">${I('big')}</button>` : `<button class="ico shut" data-act="unview" aria-label="ปิด">${I('x')}</button>`}</div>`;
 }
 document.addEventListener('load', e => {
+  if (e.target.src?.startsWith('https://drive.google.com/')) driveOk = true;
   const el = e.target, s = el.parentNode; if (!s?.classList?.contains('slide') || !el.naturalHeight) return;
   const v = el.naturalWidth / el.naturalHeight, box = s.closest('.shots'); RATIO.set(el.dataset.pid, v);
   if (s === s.parentNode.firstElementChild) box.style.setProperty('--r', frame(v));
@@ -622,7 +645,7 @@ async function like(p, on) {
 let tmp = 0;
 async function sendComment(p, c) {
   c.state = 'wait'; paintCms(p);
-  try { const d = await api('comment', { postId: p.id, text: c.text }); delete c.state; Object.assign(c, d); }
+  try { const d = await api('comment', { postId: p.id, text: c.text, cid: c.cid ||= newCid() }); delete c.state; Object.assign(c, d); }
   catch (e) { c.state = 'fail'; toast(e.message); }
   const q = cur?.posts.find(x => x.id === p.id); // ฟีดอาจโหลดใหม่ระหว่างรอ
   if (q && q !== p && !q.comments.some(x => x.id === c.id)) { q.comments.push(c); q.commentCount++; }
@@ -715,7 +738,7 @@ const FORM = {
       if (!fs[i].ref) fs[i].ref = (await api('uploadPhoto', { tripId: f.tripId, data: fs[i].data.split(',')[1] })).ref;
     }
     b.textContent = 'กำลังโพสต์';
-    const p = await api('createPost', { ...f, photos: fs.map(x => x.ref) }), t = trips.find(x => x.id === f.tripId);
+    const p = await api('createPost', { ...f, cid: draft.cid ||= newCid(), photos: fs.map(x => x.ref) }), t = trips.find(x => x.id === f.tripId);
     t.posts++; t.photos += p.photos.length; t.cover = p.photos[0]; $('#dlg').close(); toast('โพสต์แล้ว'); go('#/trip/' + t.id);
   },
   trip: async f => { f.stops = [...new Set(planOf(f))].join('\n'); const r = await api('saveTrip', f); trips = r.trips; $('#dlg').close(); toast('บันทึกทริปแล้ว'); go('#/trip/' + r.id); },
