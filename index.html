@@ -44,6 +44,7 @@ h1, h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.35; marg
 p { margin: 0; }
 img { display: block; max-width: 100%; }
 button, input, textarea, select { font: inherit; color: inherit; }
+button, label, .shots { touch-action: manipulation; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
 a { color: var(--blue); text-underline-offset: 3px; }
 svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -134,6 +135,8 @@ main { max-width: 1000px; margin: auto; padding-bottom: 96px; }
 @keyframes pop { 0% { transform: scale(.3); opacity: 0 } 35% { transform: scale(1.1); opacity: 1 } 100% { transform: scale(1); opacity: 0 } }
 .react { display: flex; align-items: center; padding: 4px 8px 0; }
 .react button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; border-radius: 8px; }
+.react button:active svg { transform: scale(.8); } .react svg { transition: transform .12s; }
+.cms .wait { opacity: .6; } .cms .redo { color: var(--red); font-weight: 600; text-decoration: underline; }
 .react [aria-pressed="true"] svg { fill: var(--red); stroke: var(--red); }
 .say { padding: 4px 16px 0; overflow-wrap: anywhere; white-space: pre-line; }
 .learn { margin: 12px 16px 0; padding: 10px 14px; background: #FFF4D6; border-radius: 8px; overflow-wrap: anywhere; white-space: pre-line; }
@@ -465,6 +468,13 @@ function drawFeed() {
   $('#feed').innerHTML = cur.posts.length ? cur.posts.map(postHtml).join('') + (cur.more ? '<button class="btn plain more" data-act="more">ดูโพสต์เพิ่ม</button>' : '')
     : `<div class="empty">${art(cur.place ? spotOf(cur.place) : 'all')}<h2>${cur.place ? 'ยังไม่มีรูปที่จุดนี้' : 'ยังไม่มีรูปในทริปนี้'}</h2><p>${cur.place ? esc(cur.place) : 'รูปที่ลงจะขึ้นตามจุดแวะบนเส้นทาง'}</p>${cur.trip.status === 'open' ? '<button class="btn" data-act="compose">ลงรูปแรก</button>' : ''}</div>`;
 }
+const cmsHtml = p => (p.commentCount > p.comments.length ? `<button class="all" data-act="all">ดูความคิดเห็นทั้งหมด ${p.commentCount} รายการ</button>` : '') +
+  p.comments.map(c => `<div class="c ${c.state === 'wait' ? 'wait' : ''}"><p>${userLink(c.author)} ${esc(c.text)} ${c.state === 'fail' ? `<button class="small redo" data-act="c-redo" data-c="${esc(c.id)}">ส่งไม่สำเร็จ กดส่งอีกครั้ง</button>` : `<span class="small soft">${ago(c.createdAt)}</span>`}</p>${c.canDelete || c.state === 'fail' ? `<button class="x" data-act="c-del" data-c="${esc(c.id)}" aria-label="ลบความคิดเห็น">${I('x')}</button>` : ''}</div>`).join('');
+/** วาดเฉพาะส่วนคอมเมนต์ ช่องที่กำลังพิมพ์และรูปไม่กระตุก */
+function paintCms(p) {
+  const el = document.getElementById('p-' + p.id); if (!el) return;
+  $('.cms', el).innerHTML = cmsHtml(p); $('[data-act="focus"] span', el).textContent = p.commentCount || '';
+}
 const userLink = u => u.username ? `<a class="who" href="#/u/${esc(u.username)}">${esc(u.username)}</a>` : `<span class="who">${esc(u.name)}</span>`;
 function postHtml(p) {
   const n = p.photos.length;
@@ -478,15 +488,8 @@ function postHtml(p) {
   ${p.caption ? `<p class="say">${esc(p.caption)}</p>` : ''}
   ${p.learned ? `<div class="learn"><b>ได้เรียนรู้</b>${esc(p.learned)}</div>` : ''}
   <p class="say small soft">${ago(p.createdAt)}${p.edited ? ' (แก้ไขแล้ว)' : ''}</p>
-  <div class="cms">${p.commentCount > p.comments.length ? `<button class="all" data-act="all">ดูความคิดเห็นทั้งหมด ${p.commentCount} รายการ</button>` : ''}
-    ${p.comments.map(c => `<div class="c"><p>${userLink(c.author)} ${esc(c.text)} <span class="small soft">${ago(c.createdAt)}</span></p>${c.canDelete ? `<button class="x" data-act="c-del" data-c="${esc(c.id)}" aria-label="ลบความคิดเห็น">${I('x')}</button>` : ''}</div>`).join('')}</div>
+  <div class="cms">${cmsHtml(p)}</div>
   <form class="write" data-form="comment">${avatar(me, 's')}<input name="text" maxlength="500" required placeholder="แสดงความคิดเห็น" aria-label="แสดงความคิดเห็น" autocomplete="off"><button>ส่ง</button></form></article>`;
-}
-function redraw(p) {
-  const el = document.getElementById('p-' + p.id); if (!el) return;
-  const x = $('.rail', el).scrollLeft, draft = $('.write input', el).value;
-  el.outerHTML = postHtml(p);
-  const e2 = document.getElementById('p-' + p.id); $('.rail', e2).scrollLeft = x; $('.write input', e2).value = draft;
 }
 async function refreshTrip(place = cur.place) {
   const t = cur.trip, d = await api('feed', { tripId: t.id, place, limit: 10 });
@@ -578,11 +581,26 @@ function tripForm(t) {
 
 /* ───────── การกระทำ ───────── */
 const postOf = el => cur?.posts.find(p => p.id === el.closest('.post')?.dataset.id);
+/** เปลี่ยนหน้าจอทันที แล้วส่งเบื้องหลัง กดรัวได้ ระบบส่งเฉพาะสถานะล่าสุด */
 async function like(p, on) {
-  if (!p || p.busy || p.liked === on) return;
-  p.busy = true; p.liked = on; p.likes += on ? 1 : -1; paintLike(p);
-  try { Object.assign(p, await api('like', { postId: p.id, on })); } catch (e) { p.liked = !on; p.likes += on ? -1 : 1; toast(e.message); }
-  p.busy = false; paintLike(p);
+  if (!p || p.liked === on) return;
+  let saved = p.liked;
+  const flip = v => { p.liked = v; p.likes += v ? 1 : -1; paintLike(p); };
+  flip(on); if (p.sending) return;
+  p.sending = true;
+  try {
+    while (saved !== p.liked) { const want = p.liked, d = await api('like', { postId: p.id, on: want }); saved = want; if (p.liked === want) p.likes = d.likes; }
+  } catch (e) { if (p.liked !== saved) flip(saved); toast(e.message); }
+  p.sending = false; paintLike(p);
+}
+let tmp = 0;
+async function sendComment(p, c) {
+  c.state = 'wait'; paintCms(p);
+  try { const d = await api('comment', { postId: p.id, text: c.text }); delete c.state; Object.assign(c, d); }
+  catch (e) { c.state = 'fail'; toast(e.message); }
+  const q = cur?.posts.find(x => x.id === p.id); // ฟีดอาจโหลดใหม่ระหว่างรอ
+  if (q && q !== p && !q.comments.some(x => x.id === c.id)) { q.comments.push(c); q.commentCount++; }
+  if (q) paintCms(q);
 }
 function paintLike(p) { const b = document.querySelector(`#p-${p.id} [data-act="like"]`); if (b) { b.setAttribute('aria-pressed', p.liked); $('span', b).textContent = p.likes || ''; } }
 
@@ -597,10 +615,13 @@ const ACT = {
   like: el => { const p = postOf(el); like(p, !p.liked); },
   focus: el => $('.write input', el.closest('.post')).focus(),
   slide: el => { const r = $('.rail', el.closest('.shots')); r.scrollBy({ left: r.clientWidth * el.dataset.v, behavior: 'smooth' }); },
-  all: async el => { const p = postOf(el); p.comments = await api('comments', { postId: p.id }); p.commentCount = p.comments.length; redraw(p); },
+  all: async el => { const p = postOf(el); const d = await api('comments', { postId: p.id }), own = p.comments.filter(c => c.state); p.comments = [...d, ...own]; p.commentCount = p.comments.length; paintCms(p); },
+  'c-redo': el => { const p = postOf(el); return sendComment(p, p.comments.find(c => c.id === el.dataset.c)); },
   'c-del': async el => {
-    const p = postOf(el); if (!await ask('ลบความคิดเห็นนี้', 'ลบแล้วเอากลับคืนไม่ได้', 'ลบความคิดเห็น')) return;
-    await api('deleteComment', { id: el.dataset.c }); p.comments = p.comments.filter(c => c.id !== el.dataset.c); p.commentCount--; redraw(p); toast('ลบความคิดเห็นแล้ว');
+    const p = postOf(el), c = p.comments.find(x => x.id === el.dataset.c), i = p.comments.indexOf(c);
+    if (c.state !== 'fail' && !await ask('ลบความคิดเห็นนี้', 'ลบแล้วเอากลับคืนไม่ได้', 'ลบความคิดเห็น')) return;
+    p.comments = p.comments.filter(x => x !== c); p.commentCount--; paintCms(p); if (c.state === 'fail') return;
+    try { await api('deleteComment', { id: c.id }); toast('ลบความคิดเห็นแล้ว'); } catch (e) { p.comments.splice(i, 0, c); p.commentCount++; paintCms(p); throw e; }
   },
   'post-edit': el => compose(postOf(el)),
   'post-del': async el => {
@@ -652,9 +673,10 @@ const FORM = {
     route(); dialog('x', 'นำเข้าเสร็จแล้ว', `<p style="margin-top:8px">สร้างบัญชีใหม่ ${added} คน ข้ามคนที่มีบัญชีแล้ว ${skipped} คน</p>${errors.length ? `<p class="err">ไม่สำเร็จ ${errors.length} แถว</p><p style="white-space:pre-line">${esc(errors.join('\n'))}</p>` : ''}`, '');
   },
   ask: () => { const r = answer; answer = null; $('#dlg').close(); r?.(true); },
-  comment: async (f, el) => {
-    const p = postOf(el), c = await api('comment', { postId: p.id, text: f.text });
-    p.comments.push(c); p.commentCount++; $('input', el).value = ''; redraw(p); $(`#p-${p.id} .write input`)?.focus({ preventScroll: true });
+  comment: (f, el) => {
+    const p = postOf(el), text = f.text.trim(); if (!text) return;
+    const c = { id: 'tmp' + ++tmp, author: me, text, createdAt: new Date().toISOString() };
+    p.comments.push(c); p.commentCount++; $('input', el).value = ''; sendComment(p, c);
   },
   post: async (f, el) => {
     if (f.stop && f.stop !== '+') f.place = f.stop; delete f.stop;
@@ -685,7 +707,9 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('submit', async e => {
   e.preventDefault();
-  const el = e.target, b = $('button:not([type=button])', el), t = b?.textContent, er = $('.err', el); if (busy) return;
+  const el = e.target, b = $('button:not([type=button])', el), t = b?.textContent, er = $('.err', el);
+  if (el.dataset.form === 'comment') return FORM.comment(Object.fromEntries(new FormData(el)), el);
+  if (busy) return;
   busy = true; if (b) b.disabled = true; if (er) er.textContent = '';
   try { await FORM[el.dataset.form](Object.fromEntries(new FormData(el)), el); }
   catch (err) { if (er?.isConnected) er.textContent = err.message; else toast(err.message); }
