@@ -11,7 +11,7 @@
 /* ═══════ ตั้งค่าตรงนี้ที่เดียว ═══════
    วาง URL ของ Apps Script (ลงท้ายด้วย /exec) ระหว่างเครื่องหมายคำพูด
    ถ้าเว้นว่างไว้ หน้าเว็บจะทำงานในโหมดตัวอย่าง */
-const API_URL = 'https://script.google.com/macros/s/AKfycbzuIdB7FPLRKRx-xHI-tzabMjRyBlOs6NiqZyNRw4BlpGNzNy2JE5FmU-Q4wsUeLeQ2nw/exec';
+const API_URL = '';
 const SCHOOL = 'โรงเรียนสามผงวิทยาคม';
 /* จุดแวะที่เติมให้อัตโนมัติเมื่อกดสร้างทริปใหม่ (แก้ในฟอร์มทริปได้เสมอ) */
 const DEFAULT_STOPS = [
@@ -31,7 +31,7 @@ const DEFAULT_STOPS = [
 <style>
 :root {
   --blue: #16389C; --deep: #0E2568; --red: #D3203A; --ink: #16204A; --soft: #55618C;
-  --mist: #EAF0FC; --line: #CBD7F2; --white: #fff;
+  --sun: #FFC53D; --mist: #EAF0FC; --line: #CBD7F2; --white: #fff;
   --head: "Bai Jamjuree", "Leelawadee UI", Thonburi, sans-serif;
   --body: "IBM Plex Sans Thai Looped", "Leelawadee UI", Thonburi, sans-serif;
   color-scheme: light;
@@ -69,7 +69,7 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .brand { font: 700 19px/1.2 var(--head); color: var(--blue); text-decoration: none; margin-right: auto; }
 .brand small { display: block; font: 400 13px/1.4 var(--body); color: var(--soft); }
 .bar nav a, .bar nav button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; color: var(--ink); text-decoration: none; border-radius: 8px; }
-.bar nav { display: none; } @media (max-width: 859px) { .bar .wide { display: none; } }
+.bar .btn { background: var(--red); } .bar .btn:hover { background: #AE1329; } .bar nav { display: none; } @media (max-width: 859px) { .bar .wide { display: none; } }
 .bar nav a:hover { background: var(--mist); }
 [aria-current="page"] { color: var(--blue) !important; font-weight: 600; }
 
@@ -83,22 +83,30 @@ main { max-width: 1000px; margin: auto; padding-bottom: 96px; }
 .av.s { width: 30px; height: 30px; font-size: 13px; }
 .av.l { width: 88px; height: 88px; font-size: 36px; }
 
-/* หัวทริป + เส้นทาง (จุดเด่นของหน้า) */
-.trip { background: var(--blue); color: #fff; padding: 24px 16px 22px; }
-.trip h1 { font-size: clamp(26px, 6.4vw, 42px); }
-.trip p { margin-top: 6px; color: #DCE6FF; }
-.route { background: #fff; border-bottom: 1px solid var(--line); overflow-x: auto; display: flex; padding: 16px 8px 14px; scrollbar-width: thin; }
-.stop { position: relative; flex: 0 0 124px; display: grid; justify-items: center; align-content: start; text-align: center; padding: 0 6px; font-size: 14px; line-height: 1.45; }
-.stop::before { content: ""; position: absolute; top: 34px; left: 0; right: 0; height: 5px; background: var(--red); }
-.stop:first-child::before { left: 50%; } .stop:last-child::before { right: 50%; } .stop:only-child::before { display: none; }
-.stop .pic { position: relative; width: 72px; height: 72px; border-radius: 50%; border: 4px solid var(--red); background: #fff; overflow: hidden; display: grid; place-items: center; color: var(--red); }
-.stop .pic img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; border: 2px solid #fff; }
-.stop[aria-pressed="true"] .pic { border-color: var(--blue); box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--blue); color: var(--blue); }
-.stop b { font-weight: 600; margin-top: 10px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.stop span { color: var(--soft); font-size: 13px; }
-.stop span.no { position: absolute; top: 52px; left: calc(50% + 14px); min-width: 24px; height: 24px; border-radius: 12px; background: var(--red); color: #fff; border: 2px solid #fff; font: 600 13px/20px var(--head); }
-.stop.todo .pic { border-style: dashed; } .stop.todo .pic svg { width: 28px; height: 28px; }
-.stop[aria-pressed="true"] .no { background: var(--blue); }
+/* หัวทริป: ภาพวิวทางไปอุดรฯ มีรถวิ่งเข้ามาจอด แล้วต่อด้วยเส้นทางจุดแวะ */
+.trip { position: relative; overflow: hidden; background: var(--blue); color: #fff; padding: 24px 16px 138px; }
+.trip h1 { font-size: clamp(30px, 7.6vw, 50px); position: relative; z-index: 2; }
+.trip p { margin-top: 6px; color: #E4ECFF; position: relative; z-index: 2; }
+.scene { position: absolute; inset: auto 0 0; height: 150px; }
+.scene > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene .coach { width: 118px; height: 50px; inset: auto auto 9px 33%; animation: drive 2.6s cubic-bezier(.16,.8,.3,1) both; }
+@keyframes drive { from { transform: translateX(-75vw); } }
+.route { background: #fff; border-bottom: 1px solid var(--line); overflow-x: auto; display: flex; padding: 18px 8px 16px; scrollbar-width: thin; }
+.stop { position: relative; flex: 1 0 122px; display: grid; justify-items: center; align-content: start; text-align: center; padding: 0 6px; font-size: 15px; line-height: 1.45; }
+.stop::before, .stop::after { content: ""; position: absolute; top: 38px; height: 0; width: 50%; border-top: 5px dotted #B9C8EC; }
+.stop::before { left: 0; } .stop::after { right: 0; }
+.stop.in::before, .stop.out::after { border-top: 5px solid var(--red); }
+.stop:first-child::before, .stop:last-child::after { display: none; }
+.stop .pic { position: relative; z-index: 1; width: 80px; height: 80px; border-radius: 50%; border: 4px solid var(--red); background: var(--tint, #fff); display: grid; place-items: center; color: var(--blue); box-shadow: 0 0 0 4px #fff; transition: transform .18s; }
+.stop:hover .pic { transform: translateY(-3px); }
+.stop .pic svg.s { width: 54px; height: 54px; }
+.stop.todo .pic { border-color: #B9C8EC; }
+.stop[aria-pressed="true"] .pic { border-color: var(--blue); box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--blue); }
+.stop span.no { position: absolute; z-index: 2; top: 57px; left: calc(50% + 17px); min-width: 26px; height: 26px; border-radius: 13px; background: var(--red); color: #fff; border: 2px solid #fff; font: 600 14px/22px var(--head); }
+.stop.todo span.no { background: var(--soft); } .stop[aria-pressed="true"] span.no { background: var(--blue); }
+.stop b { font-weight: 600; margin-top: 12px; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.stop span { color: var(--soft); font-size: 14px; }
+.stop[aria-pressed="true"] b { color: var(--blue); }
 
 .info { background: #fff; padding: 16px; border-bottom: 1px solid var(--line); }
 .info summary { font-weight: 600; min-height: 32px; cursor: pointer; }
@@ -113,7 +121,7 @@ main { max-width: 1000px; margin: auto; padding-bottom: 96px; }
 .post header > div { flex: 1; min-width: 0; line-height: 1.45; }
 .who { font-weight: 600; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
 .who:hover { text-decoration: underline; }
-.where { display: block; font-size: 14px; color: var(--soft); }
+.where { display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--soft); } .where svg.s { width: 20px; height: 20px; flex: none; }
 .shots { position: relative; background: var(--mist); }
 .shots .rail { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .shots .rail::-webkit-scrollbar { display: none; }
@@ -128,8 +136,8 @@ main { max-width: 1000px; margin: auto; padding-bottom: 96px; }
 .react button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; border-radius: 8px; }
 .react [aria-pressed="true"] svg { fill: var(--red); stroke: var(--red); }
 .say { padding: 4px 16px 0; overflow-wrap: anywhere; white-space: pre-line; }
-.learn { margin: 12px 16px 0; padding: 10px 14px; background: var(--mist); border-radius: 8px; overflow-wrap: anywhere; white-space: pre-line; }
-.learn b { display: block; font-size: 14px; color: var(--blue); }
+.learn { margin: 12px 16px 0; padding: 10px 14px; background: #FFF4D6; border-radius: 8px; overflow-wrap: anywhere; white-space: pre-line; }
+.learn b { display: block; font-size: 14px; color: #7A4B00; }
 .cms { padding: 10px 16px 0; }
 .cms .c { display: flex; align-items: flex-start; gap: 6px; }
 .cms .c p { flex: 1; overflow-wrap: anywhere; min-width: 0; }
@@ -142,7 +150,7 @@ main { max-width: 1000px; margin: auto; padding-bottom: 96px; }
 .write input:placeholder-shown ~ button { color: var(--soft); }
 
 .empty { text-align: center; padding: 56px 24px; }
-.empty h2 { font-size: 22px; margin-bottom: 6px; } .empty .btn { margin-top: 18px; }
+.empty svg.s { width: 120px; height: 120px; margin-bottom: 8px; } .empty h2 { font-size: 24px; margin-bottom: 6px; } .empty .btn { margin-top: 18px; }
 .more { display: block; margin: 20px auto; }
 .load { padding: 56px; text-align: center; color: var(--soft); }
 
@@ -171,6 +179,12 @@ label.f { display: block; margin-top: 14px; font-weight: 600; } label.f small { 
 label.f input, label.f textarea, select { display: block; width: 100%; font-weight: 400; min-height: 46px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; margin-top: 4px; }
 label.f textarea { min-height: 92px; resize: vertical; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; } .two > * { min-width: 0; }
 .err { color: var(--red); font-weight: 600; margin-top: 12px; } .err:empty { display: none; }
+fieldset { border: 0; margin: 16px 0 0; padding: 0; min-width: 0; } legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tiles label { display: block; cursor: pointer; } .tiles label > span { display: grid; justify-items: center; align-content: start; gap: 4px; height: 100%; padding: 10px 6px; text-align: center; font-size: 14px; line-height: 1.4; border-radius: 10px; background: var(--tint, var(--mist)); box-shadow: inset 0 0 0 1.5px transparent; overflow-wrap: anywhere; }
+.tiles svg.s { width: 46px; height: 46px; }
+.tiles input:checked + span { box-shadow: inset 0 0 0 3px var(--blue); font-weight: 600; } .tiles input:focus-visible + span { outline: 3px solid #F2A900; outline-offset: 2px; }
+#pf > input { display: block; width: 100%; min-height: 46px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 8px; margin-top: 8px; }
 dialog { border: 0; padding: 0; width: min(560px, 100vw); max-width: none; max-height: 100dvh; border-radius: 14px; color: inherit; background: #fff; margin: auto; }
 dialog::backdrop { background: #0E2568B3; }
 dialog form { padding: 18px; } .dh { display: flex; justify-content: space-between; align-items: center; } .dh h2 { font-size: 22px; } .df { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
@@ -181,7 +195,7 @@ dialog form { padding: 18px; } .dh { display: flex; justify-content: space-betwe
 .pick label { border: 2px dashed #8FA5DC; color: var(--blue); display: grid; place-content: center; justify-items: center; font-size: 14px; cursor: pointer; text-align: center; }
 .pick label:focus-within { outline: 3px solid #F2A900; }
 .auth { min-height: 100dvh; display: grid; }
-.auth .l { background: var(--blue); color: #fff; padding: 36px 24px; display: flex; flex-direction: column; justify-content: center; } .auth .l h1 { font-size: clamp(32px, 6vw, 56px); } .auth .l p { margin-top: 10px; color: #DCE6FF; max-width: 34em; }
+.auth .l { position: relative; overflow: hidden; background: var(--blue); color: #fff; padding: 36px 24px 170px; display: flex; flex-direction: column; justify-content: center; } .auth .l h1 { font-size: clamp(32px, 6vw, 56px); } .auth .l p { margin-top: 10px; color: #DCE6FF; max-width: 34em; }
 .auth .r { background: #fff; padding: 28px 24px 48px; display: grid; align-content: center; } .auth form { width: 100%; max-width: 400px; margin: auto; } .auth form .btn { width: 100%; margin-top: 20px; }
 .sw { text-align: center; margin-top: 16px; } .sw button { color: var(--blue); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
 #toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 50; background: var(--deep); color: #fff; padding: 10px 18px; border-radius: 8px; width: max-content; max-width: calc(100vw - 32px); } #toast:empty { display: none; }
@@ -197,16 +211,16 @@ dialog form { padding: 18px; } .dh { display: flex; justify-content: space-betwe
 
 @media (min-width: 860px) {
   .bar nav { display: flex; } .tabs { display: none; } main { padding: 0 16px 60px; } #toast { bottom: 28px; }
-  .trip { margin: 20px 0 0; border-radius: 14px 14px 0 0; padding: 36px 32px 30px; }
-  .route { border-radius: 0 0 14px 14px; border: 0; padding: 20px 20px 16px; } .stop { flex-basis: 150px; }
+  .trip { margin: 20px 0 0; border-radius: 14px 14px 0 0; padding: 34px 32px 168px; } .scene { height: 190px; } .trip .coach { width: 150px; height: 64px; bottom: 12px; left: 81%; }
+  .route { border-radius: 0 0 14px 14px; border: 0; padding: 24px 16px 20px; } .stop { flex-basis: 150px; }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); gap: 20px; align-items: start; margin-top: 20px; }
   .info { border: 0; border-radius: 12px; position: sticky; top: 80px; }
   .post { border: 0; border-radius: 12px; overflow: hidden; margin: 0 0 20px; }
   .shots .go { display: grid; } .page { padding: 28px 0; } .grid { margin-inline: 0; }
   .trow { grid-template-columns: 220px 1fr; } .trow > div:last-child { padding: 20px 24px; } .trow h2 { font-size: 22px; }
-  .auth { grid-template-columns: 1.1fr 1fr; } .auth .l { padding: 64px; } .paper { margin: 24px auto; padding: 48px; }
+  .auth { grid-template-columns: 1.1fr 1fr; } .auth .l { padding: 64px 64px 260px; } .auth .scene { height: 230px; } .auth .scene .coach { width: 180px; height: 76px; bottom: 14px; } .paper { margin: 24px auto; padding: 48px; }
 }
-@media (prefers-reduced-motion: reduce) { .pop svg { animation-duration: .01s } }
+@media (prefers-reduced-motion: reduce) { .pop svg { animation-duration: .01s } .scene .coach { animation: none } .stop .pic { transition: none } }
 @media print {
   @page { size: A4; margin: 16mm; }
   .demo, .bar, .tabs, .noprint, #toast { display: none !important; } body { background: #fff; font-size: 14px; } main, .paper { padding: 0; margin: 0; max-width: none; } * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
@@ -238,6 +252,33 @@ const PATHS = {
   l: '<path d="M15 5l-7 7 7 7"/>', r: '<path d="M9 5l7 7-7 7"/>', cam: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/>'
 };
 const I = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`;
+/* ไอคอนประจำจุดแวะ เลือกให้เองจากคำในชื่อสถานที่ */
+const SPOT = {
+  bus: ['#E3EBFF', '<path fill="#16389C" d="M12 14q0-8 8-8h24q8 0 8 8v36H12z"/><path fill="#CFE4FF" d="M17 18h30v15H17z"/><path fill="#fff" d="M22 9h20v5H22z"/><path fill="#D3203A" d="M12 37h40v5H12z"/><circle cx="19" cy="46" r="2.500" fill="#FFC53D"/><circle cx="45" cy="46" r="2.500" fill="#FFC53D"/><path fill="#16204A" d="M15 50h9v7h-9zM40 50h9v7h-9zM6 20h4v10H6zM54 20h4v10h-4z"/>'],
+  school: ['#FFF0D0', '<path stroke="#16204A" stroke-width="2" d="M32 4v16"/><path fill="#D3203A" d="M33 4h13v4H33z"/><path fill="#fff" d="M33 6h13v1H33z"/><path fill="#16389C" d="M32 14 46 26H18z"/><path fill="#16389C" d="M4 28h56v5H4z"/><path fill="#fff" stroke="#16389C" stroke-width="1.500" d="M7 33h50v22H7z"/><path fill="#fff" d="M22 26h20v8H22z"/><circle cx="32" cy="25" r="3.500" fill="#FFC53D"/><path fill="#8DB4F5" d="M12 38h6v6h-6zM21 38h6v6h-6zM37 38h6v6h-6zM46 38h6v6h-6z"/><path fill="#D3203A" d="M29 42h6v13h-6z"/><path fill="#6FA85B" d="M3 55h58v3H3z"/>'],
+  flower: ['#FFE3EC', '<path fill="none" stroke="#3B8A4A" stroke-width="3.500" stroke-linecap="round" d="M32 34v25"/><path fill="#57A85F" d="M32 54Q18 54 14 42q14 0 18 12zM32 50q12 0 17-12-14 0-17 12z"/><g fill="#E4477A"><circle cx="32" cy="11" r="8"/><circle cx="43" cy="19" r="8"/><circle cx="39" cy="31" r="8"/><circle cx="25" cy="31" r="8"/><circle cx="21" cy="19" r="8"/></g><circle cx="32" cy="22" r="7" fill="#FFC53D"/>'],
+  china: ['#DDF1E6', '<path fill="#C21D33" d="M14 34h5v20h-5zM45 34h5v20h-5zM27 34h3v20h-3zM34 34h3v20h-3z"/><path fill="#E5A81E" d="M13 31h38v4H13z"/><path fill="#1B7A5E" d="M3 31q9-2 14-11h30q5 9 14 11-5 3-10 2H13q-5 1-10-2z"/><path fill="#C21D33" d="M23 15h18v5H23z"/><path fill="#1B7A5E" d="M15 16q7-2 10-9h14q3 7 10 9-4 2-8 1H23q-4 1-8-1z"/><circle cx="32" cy="5.500" r="2.500" fill="#E5A81E"/><g fill="#EF3F4F"><ellipse cx="23" cy="41" rx="3" ry="4"/><ellipse cx="41" cy="41" rx="3" ry="4"/></g><path fill="#A99D85" d="M9 54h46v4H9z"/>'],
+  pot: ['#FBE6D0', '<path fill="#EDCB98" d="M22 7h20l-3 11q17 5 17 20 0 13-14 20H22Q8 51 8 38q0-15 17-20z"/><g fill="none" stroke="#A8321F" stroke-width="2.600" stroke-linecap="round"><path d="M23.500 11h17M25 16h14M13 28q19-9 38 0M14 47q18 7 36 0"/><path d="M22 38a3 3 0 1 1 3 3 6 6 0 1 1 6-6M42 38a3 3 0 1 0-3 3 6 6 0 1 0-6-6"/></g>'],
+  temple: ['#FFF0D0', '<path fill="#E5A81E" d="M32 3l3 10h-6z"/><path fill="#D3203A" d="M32 10 8 34h48z"/><path fill="#E5A81E" d="M32 10 6 36h6l20-20 20 20h6z"/><path fill="#fff" d="M14 36h36v18H14z"/><path fill="#8A2033" d="M28 41h8v13h-8zM19 41h5v7h-5zM40 41h5v7h-5z"/><path fill="#C9B994" d="M9 54h46v4H9z"/>'],
+  museum: ['#E8E4F7', '<path fill="#5B4A9C" d="M32 8 58 23H6z"/><circle cx="32" cy="17" r="3" fill="#FFC53D"/><path fill="#7A69BC" d="M8 23h48v4H8zM6 52h52v5H6z"/><path fill="#fff" d="M12 27h6v25h-6zM23 27h6v25h-6zM35 27h6v25h-6zM46 27h6v25h-6z"/>'],
+  water: ['#D9F0FA', '<circle cx="32" cy="22" r="11" fill="#FFC53D"/><path fill="#5C8F6B" d="M4 33 20 18l12 13 10-9 18 11z"/><path fill="#3F8FC4" d="M4 33h56v22H4z"/><path stroke="#fff" stroke-width="2.500" stroke-linecap="round" d="M14 40h14M34 44h16M18 50h12"/>'],
+  food: ['#FFF0D0', '<path fill="#fff" stroke="#16389C" stroke-width="2" d="M8 32h48q0 20-18 22H26Q8 52 8 32z"/><path fill="#D3203A" d="M11 38h42l-1 4H12z"/><path fill="none" stroke="#B9C8EC" stroke-width="3" stroke-linecap="round" d="M23 25q-4-5 0-9t0-9M33 25q-4-5 0-9t0-9M43 25q-4-5 0-9t0-9"/>'],
+  pin: ['#FDE3E6', '<path fill="#D3203A" d="M32 5c11 0 19 8 19 19 0 14-19 34-19 34S13 38 13 24C13 13 21 5 32 5z"/><circle cx="32" cy="24" r="8" fill="#fff"/>'],
+  all: ['#fff', '<path fill="#8FC08A" d="M6 14l17-6v42L6 56z"/><path fill="#CFE4FF" d="M23 8l18 6v42l-18-6z"/><path fill="#FFD877" d="M41 14l17-6v42l-17 6z"/><path fill="none" stroke="#D3203A" stroke-width="3" stroke-dasharray="4 4" d="M13 44q8-14 18-10t18-14"/><circle cx="49" cy="19" r="4.500" fill="#D3203A"/>']
+};
+const spotOf = n => [['bus', /กลับ/], ['china', /จีน/], ['pot', /บ้านเชียง/], ['flower', /สวน|ดอกไม้|อุทยาน/], ['school', /โรงเรียน|มหาวิทยาลัย/], ['temple', /วัด|พระธาตุ|ศาล/], ['museum', /พิพิธภัณฑ|ศูนย์|อนุสาวรีย์/], ['water', /เขื่อน|ทะเล|หนอง|แม่น้ำ|น้ำตก|ริมโขง/], ['food', /อาหาร|ตลาด|ร้าน|ข้าว/]].find(x => x[1].test(n))?.[0] || 'pin';
+const art = k => `<svg class="s" viewBox="0 0 64 64" aria-hidden="true">${SPOT[k][1]}</svg>`;
+const tint = k => `style="--tint:${SPOT[k][0]}"`;
+const SCENE = `<div class="scene" aria-hidden="true"><svg viewBox="0 0 1000 190" preserveAspectRatio="xMidYMax slice">
+  <circle cx="548" cy="66" r="32" fill="#FFC53D"/>
+  <path fill="#2B52BF" d="M0 112q130-46 270-8t270-12 230 4 230-10v104H0z"/><path fill="#4A74DB" d="M0 140q150-40 320-8t330-14 350 2v70H0z"/>
+  <g fill="#DCE7FF"><path d="M300 128h92v34h-92zM294 120h104v8H294zM346 98l26 22h-52z"/><path d="M345 78h2v22h-2z"/></g><path fill="#D3203A" d="M347 78h18v9h-18z"/><path fill="#4A74DB" d="M310 136h12v10h-12zM328 136h12v10h-12zM352 136h12v10h-12zM370 136h12v10h-12z"/>
+  <path fill="#CDEBF6" stroke="#fff" stroke-width="3" d="M440 162a44 44 0 0 1 88 0z"/><path fill="none" stroke="#fff" stroke-width="2.500" d="M484 118v44M462 124q-6 18-6 38M506 124q6 18 6 38M446 144h76"/>
+  <path fill="#C21D33" d="M590 132h7v30h-7zM643 132h7v30h-7zM612 132h5v30h-5zM623 132h5v30h-5z"/><path fill="#36A383" d="M574 132q14-4 22-18h48q8 14 22 18-8 4-16 3h-60q-8 1-16-3zM592 112q10-3 15-13h26q5 10 15 13-6 3-12 2h-32q-6 1-12-2z"/>
+  <path fill="#F0CE9C" d="M722 112h30l-5 12q22 6 22 22 0 12-12 18h-40q-12-6-12-18 0-16 22-22z"/><path fill="none" stroke="#B23A24" stroke-width="3" d="M725 117h24M709 138q28-11 56 0M709 154q28 7 56 0"/>
+  <g fill="#57A86A"><circle cx="262" cy="140" r="17"/><circle cx="240" cy="148" r="13"/><circle cx="560" cy="150" r="12"/><circle cx="690" cy="150" r="11"/><circle cx="800" cy="144" r="17"/><circle cx="826" cy="150" r="12"/><circle cx="120" cy="146" r="16"/><circle cx="900" cy="146" r="16"/><circle cx="60" cy="152" r="11"/></g>
+  <path fill="#3F8F55" d="M0 160h1000v8H0z"/><path fill="#1B2654" d="M0 166h1000v24H0z"/><path stroke="#FFC53D" stroke-width="3" stroke-dasharray="26 20" d="M0 181h1000"/></svg>
+  <svg class="coach" viewBox="0 0 150 64"><rect x="2" y="4" width="146" height="48" rx="9" fill="#fff"/><path fill="#D3203A" d="M2 34h146v8H2z"/><path fill="#FFC53D" d="M2 42h146v3H2z"/><g fill="#16389C"><rect x="10" y="11" width="22" height="17" rx="3"/><rect x="36" y="11" width="22" height="17" rx="3"/><rect x="62" y="11" width="22" height="17" rx="3"/><rect x="88" y="11" width="22" height="17" rx="3"/><path d="M116 11h27q4 8 4 20h-31z"/></g><g fill="#16204A"><circle cx="34" cy="52" r="11"/><circle cx="114" cy="52" r="11"/></g><g fill="#CBD7F2"><circle cx="34" cy="52" r="4.500"/><circle cx="114" cy="52" r="4.500"/></g></svg></div>`;
 const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const thDate = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return y ? `${d} ${MON[m - 1]} ${y + 543}` : ''; };
 function thRange(a, b) {
@@ -360,7 +401,7 @@ function authView(mode) {
   shell();
   const reg = mode === 'register';
   $('#view').style.cssText = 'max-width:none;padding:0';
-  $('#view').innerHTML = `<div class="auth"><div class="l"><h1>บันทึกทัศนศึกษา</h1><p>${esc(SCHOOL)}<br>ลงรูปและเล่าเรื่องของแต่ละจุดที่แวะ ให้เพื่อนและครูได้อ่าน</p></div>
+  $('#view').innerHTML = `<div class="auth"><div class="l"><h1>บันทึกทัศนศึกษา</h1><p>${esc(SCHOOL)}<br>ลงรูปและเล่าเรื่องของแต่ละจุดที่แวะ ให้เพื่อนและครูได้อ่าน</p>${SCENE}</div>
   <div class="r"><form data-form="${mode}"><h2>${reg ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ'}</h2>
     ${reg ? `<label class="f">รหัสเข้าร่วม <small>ขอได้จากครู</small><input name="code" required autocomplete="off" autocapitalize="characters"></label>
     <label class="f">ชื่อที่แสดง<input name="name" required maxlength="60" autocomplete="name"></label>
@@ -377,7 +418,7 @@ function authView(mode) {
 function firstView() {
   nav++; shell();
   $('#view').style.cssText = 'max-width:none;padding:0';
-  $('#view').innerHTML = `<div class="auth"><div class="l"><h1>สวัสดี ${esc(me.name)}</h1><p>${esc(me.klass)}<br>ตั้งรหัสผ่านของตัวเองก่อนเริ่มใช้ เพราะคนอื่นอาจรู้รหัสประจำตัวของเรา</p></div>
+  $('#view').innerHTML = `<div class="auth"><div class="l"><h1>สวัสดี ${esc(me.name)}</h1><p>${esc(me.klass)}<br>ตั้งรหัสผ่านของตัวเองก่อนเริ่มใช้ เพราะคนอื่นอาจรู้รหัสประจำตัวของเรา</p>${SCENE}</div>
   <div class="r"><form data-form="first"><h2>ตั้งค่าบัญชีครั้งแรก</h2>
     <label class="f">ชื่อผู้ใช้ <small>ใช้ชื่อนี้ต่อ หรือเปลี่ยนก็ได้</small><input name="username" required minlength="3" maxlength="20" value="${esc(me.username)}" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
     <label class="f">รหัสผ่านใหม่ <small>อย่างน้อย 8 ตัว</small><input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
@@ -402,7 +443,7 @@ function noTrip(missing) {
 function tripView() {
   const t = cur.trip, wide = matchMedia('(min-width:860px)').matches;
   const rows = [['วัตถุประสงค์', t.goal], ['ครูผู้ควบคุม', t.teacher], ['ระดับชั้น', t.levels], ['จำนวนนักเรียน', +t.students ? t.students + ' คน' : '']].filter(r => r[1]);
-  $('#view').innerHTML = `<section class="trip"><h1>${esc(t.title)}</h1><p>${esc(t.place)}<br>${thRange(t.startDate, t.endDate)}${t.status === 'closed' ? ' (ปิดรับโพสต์แล้ว)' : ''}</p></section>
+  $('#view').innerHTML = `<section class="trip"><h1>${esc(t.title)}</h1><p>${esc(t.place)}<br>${thRange(t.startDate, t.endDate)}${t.status === 'closed' ? ' (ปิดรับโพสต์แล้ว)' : ''}</p>${SCENE}</section>
   <div class="route" id="route" role="group" aria-label="จุดแวะในเส้นทาง"></div>
   <div class="cols"><details class="info" ${wide ? 'open' : ''}><summary>รายละเอียดทริป</summary>
     <dl>${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}<dt>บันทึกแล้ว</dt><dd>${t.posts} โพสต์ ${t.photos} รูป</dd></dl>
@@ -413,19 +454,22 @@ function tripView() {
 function drawRoute() {
   const el = $('#route'), x = el.scrollLeft;
   el.hidden = !cur.stops.length;
-  el.innerHTML = `<button class="stop" data-act="stop" data-v="" aria-pressed="${!cur.place}"><span class="pic">${I('route')}</span><b>ทุกจุด</b></button>` + cur.stops.map((s, i) =>
-    `<button class="stop ${s.posts ? '' : 'todo'}" data-act="stop" data-v="${esc(s.place)}" aria-pressed="${cur.place === s.place}"><span class="pic">${s.photo ? img(s.photo, 200) : I('cam')}</span><span class="no"><span class="sr">จุดที่ </span>${i + 1}</span><b>${esc(s.place)}</b><span>${s.posts ? thTime(s.first) : 'ยังไม่มีรูป'}</span></button>`).join('');
+  const last = cur.stops.reduce((m, s, i) => s.posts ? i : m, -1); // ทางที่ผ่านแล้วเป็นเส้นทึบ ที่เหลือเป็นจุด
+  el.innerHTML = `<button class="stop ${last >= 0 ? 'out' : ''}" data-act="stop" data-v="" aria-pressed="${!cur.place}"><span class="pic">${art('all')}</span><b>ทุกจุด</b></button>` + cur.stops.map((s, i) => {
+    const k = spotOf(s.place);
+    return `<button class="stop ${s.posts ? '' : 'todo'} ${i <= last ? 'in' : ''} ${i < last ? 'out' : ''}" data-act="stop" data-v="${esc(s.place)}" aria-pressed="${cur.place === s.place}" ${tint(k)}><span class="pic">${art(k)}</span><span class="no"><span class="sr">จุดที่ </span>${i + 1}</span><b>${esc(s.place)}</b><span>${s.posts ? s.posts + ' โพสต์' : 'ยังไม่มีรูป'}</span></button>`;
+  }).join('');
   el.scrollLeft = x;
 }
 function drawFeed() {
   $('#feed').innerHTML = cur.posts.length ? cur.posts.map(postHtml).join('') + (cur.more ? '<button class="btn plain more" data-act="more">ดูโพสต์เพิ่ม</button>' : '')
-    : `<div class="empty"><h2>${cur.place ? 'ยังไม่มีรูปที่จุดนี้' : 'ยังไม่มีรูปในทริปนี้'}</h2><p>${cur.place ? esc(cur.place) : 'รูปที่ลงจะขึ้นตามจุดแวะบนเส้นทาง'}</p>${cur.trip.status === 'open' ? '<button class="btn" data-act="compose">ลงรูปแรก</button>' : ''}</div>`;
+    : `<div class="empty">${art(cur.place ? spotOf(cur.place) : 'all')}<h2>${cur.place ? 'ยังไม่มีรูปที่จุดนี้' : 'ยังไม่มีรูปในทริปนี้'}</h2><p>${cur.place ? esc(cur.place) : 'รูปที่ลงจะขึ้นตามจุดแวะบนเส้นทาง'}</p>${cur.trip.status === 'open' ? '<button class="btn" data-act="compose">ลงรูปแรก</button>' : ''}</div>`;
 }
 const userLink = u => u.username ? `<a class="who" href="#/u/${esc(u.username)}">${esc(u.username)}</a>` : `<span class="who">${esc(u.name)}</span>`;
 function postHtml(p) {
   const n = p.photos.length;
   return `<article class="post" id="p-${esc(p.id)}" data-id="${esc(p.id)}">
-  <header>${avatar(p.author)}<div>${userLink(p.author)} <span class="small soft">${esc(p.author.name)} ${esc(p.author.klass)}</span><span class="where">${esc(p.place)}, ${thTime(p.visitedAt)}</span></div>
+  <header>${avatar(p.author)}<div>${userLink(p.author)} <span class="small soft">${esc(p.author.name)} ${esc(p.author.klass)}</span><span class="where">${art(spotOf(p.place))}<span>${esc(p.place)}, ${thTime(p.visitedAt)}</span></span></div>
     ${p.canEdit ? `<button class="ico" data-act="post-edit" aria-label="แก้ไขโพสต์">${I('edit')}</button>` : ''}${p.canDelete ? `<button class="ico" data-act="post-del" aria-label="ลบโพสต์">${I('trash')}</button>` : ''}</header>
   <div class="shots"><div class="rail" ${n > 1 ? 'tabindex="0" role="group" aria-label="รูปในโพสต์ เลื่อนซ้ายขวา"' : ''}>${p.photos.map((x, i) => img(x, 1000, `รูปที่ ${i + 1} จาก ${p.place}`)).join('')}</div>
     ${n > 1 ? `<span class="n">1/${n}</span><button class="ico go l" data-act="slide" data-v="-1" aria-label="รูปก่อนหน้า">${I('l')}</button><button class="ico go r" data-act="slide" data-v="1" aria-label="รูปถัดไป">${I('r')}</button>` : ''}</div>
@@ -456,7 +500,7 @@ async function refreshTrip(place = cur.place) {
 function tripsView() {
   if (!trips.length) return noTrip();
   $('#view').innerHTML = `<div class="page"><div class="top"><h1>ทริปทั้งหมด</h1>${staff() ? `<button class="btn" data-act="trip-new">${I('plus')}สร้างทริป</button>` : ''}</div>
-  ${trips.map(t => `<a class="trow" href="#/trip/${esc(t.id)}"><div class="cv">${t.cover ? img(t.cover, 500) : I('list')}</div><div><h2>${esc(t.title)}</h2><p>${esc(t.place)}</p><p class="soft">${thRange(t.startDate, t.endDate)}</p><p class="small soft">${t.posts} โพสต์ ${t.photos} รูป ${t.status === 'closed' ? '<span class="tag">ปิดรับโพสต์แล้ว</span>' : ''}</p></div></a>`).join('')}</div>`;
+  ${trips.map(t => `<a class="trow" href="#/trip/${esc(t.id)}"><div class="cv">${t.cover ? img(t.cover, 500) : art('all').replace('class="s"', 'class="s" width="72"')}</div><div><h2>${esc(t.title)}</h2><p>${esc(t.place)}</p><p class="soft">${thRange(t.startDate, t.endDate)}</p><p class="small soft">${t.posts} โพสต์ ${t.photos} รูป ${t.status === 'closed' ? '<span class="tag">ปิดรับโพสต์แล้ว</span>' : ''}</p></div></a>`).join('')}</div>`;
 }
 function profileView({ user: u, posts }) {
   const own = u.username === me.username;
@@ -512,7 +556,8 @@ function compose(post) {
 function placeField(t, val) {
   const list = cur?.trip === t ? cur.stops.map(s => s.place) : planOf(t), other = val && !list.includes(val);
   const box = `<input name="place" maxlength="80" value="${esc(other ? val : '')}" autocomplete="off" placeholder="พิมพ์ชื่อสถานที่" aria-label="ชื่อสถานที่" ${list.length && !other ? 'hidden' : 'required'}>`;
-  return `<label class="f">จุดแวะ${list.length ? `<select name="stop" data-stop required><option value="">เลือกจุดแวะ</option>${list.map((s, i) => `<option value="${esc(s)}" ${s === val ? 'selected' : ''}>${i + 1}. ${esc(s)}</option>`).join('')}<option value="+" ${other ? 'selected' : ''}>จุดอื่น พิมพ์เอง</option></select>` : ''}${box}</label>`;
+  const tile = (v, k, text, on) => `<label ${tint(k)}><input class="sr" type="radio" name="stop" value="${esc(v)}" data-stop required ${on ? 'checked' : ''}><span>${art(k)}${esc(text)}</span></label>`;
+  return list.length ? `<fieldset><legend>จุดแวะ</legend><div class="tiles">${list.map(s => tile(s, spotOf(s), s, s === val)).join('')}${tile('+', 'pin', 'จุดอื่น พิมพ์เอง', other)}</div></fieldset>${box}` : `<label class="f">จุดแวะ</label>${box}`;
 }
 function drawPick() {
   $('#pick').innerHTML = draft.files.map((f, i) => `<div><img src="${f.data}" alt="รูปที่ ${i + 1}"><button type="button" class="rm" data-act="unpick" data-v="${i}" aria-label="เอารูปที่ ${i + 1} ออก">${I('x')}</button></div>`).join('') +
@@ -525,7 +570,7 @@ function tripForm(t) {
   dialog('trip', t ? 'แก้ไขทริป' : 'สร้างทริป', `<input type="hidden" name="id" value="${esc(t?.id)}">
     ${inp('title', 'ชื่อทริป', v.title, 'required maxlength="120"')}${inp('place', 'จุดหมาย', v.place, 'required maxlength="120"')}
     <div class="two">${inp('startDate', 'วันไป', v.startDate, 'type="date" required')}${inp('endDate', 'วันกลับ', v.endDate, 'type="date" required')}${inp('levels', 'ระดับชั้น', v.levels, 'maxlength="80"')}${inp('students', 'จำนวนนักเรียน', +v.students || '', 'type="number" min="0" max="9999" inputmode="numeric"')}</div>
-    ${ta('stops', 'จุดแวะ', v.stops, 2500, 'บรรทัดละ 1 จุด เรียงตามลำดับเดินทาง')}
+    ${ta('stops', 'จุดแวะ', v.stops, 2500, 'บรรทัดละ 1 จุด เรียงตามลำดับเดินทาง ไอคอนขึ้นให้เองตามชื่อ')}
     ${inp('teacher', 'ครูผู้ควบคุม', v.teacher, 'maxlength="200"')}${ta('goal', 'วัตถุประสงค์', v.goal, 1000)}
     <label class="f">สถานะ<select name="status"><option value="open">เปิดรับโพสต์</option><option value="closed" ${v.status === 'closed' ? 'selected' : ''}>ปิดรับโพสต์</option></select></label>`,
     t ? 'บันทึกทริป' : 'สร้างทริป', t && !t.posts ? `<button type="button" class="btn plain" data-act="trip-del" data-id="${esc(t.id)}" style="margin-right:auto">ลบทริป</button>` : '');
