@@ -271,7 +271,8 @@ async function api(action, body = {}) {
     out = await res.json();
   } catch { throw new Error('เชื่อมต่อไม่ได้ ตรวจสัญญาณอินเทอร์เน็ตแล้วลองอีกครั้ง'); }
   if (out.ok) return out.data;
-  if (out.code === 'AUTH') { signOut(); }
+  if (out.code === 'AUTH') signOut();
+  if (out.code === 'MUST_CHANGE' && me) { me.mustChange = true; firstView(); }
   throw new Error(out.error);
 }
 
@@ -316,7 +317,7 @@ function enter(d) { me = d.me; trips = d.trips; if (d.token) { token = d.token; 
 function signOut() { token = ''; me = null; cur = null; store.set(''); if ($('#dlg').open) $('#dlg').close(); shell(); authView('login'); }
 
 function shell(page = '') {
-  if (!me) { $('#bar').innerHTML = $('#tabs').innerHTML = ''; return; }
+  if (!me || me.mustChange) { $('#bar').innerHTML = $('#tabs').innerHTML = ''; return; }
   const links = [['#/', 'route', 'เส้นทาง', 'trip'], ['#/trips', 'list', 'ทริปทั้งหมด', 'trips']];
   const mine = '#/u/' + me.username, a = ([h, i, t, p]) => `<a href="${h}" ${p === page ? 'aria-current="page"' : ''}>${I(i)}${t}</a>`;
   const canPost = trips.some(t => t.status === 'open');
@@ -330,6 +331,7 @@ function shell(page = '') {
 
 async function route() {
   if (!me) return authView('login');
+  if (me.mustChange) return firstView();
   const n = ++nav, [, page = '', arg = ''] = location.hash.split('/').map(decodeURIComponent);
   const load = () => { $('#view').innerHTML = '<div class="load">กำลังโหลด</div>'; window.scrollTo(0, 0); };
   try {
@@ -367,8 +369,20 @@ function authView(mode) {
     <label class="f">รหัสผ่าน ${reg ? '<small>อย่างน้อย 8 ตัว</small>' : ''}<input name="password" type="password" required ${reg ? 'minlength="8"' : ''} autocomplete="${reg ? 'new' : 'current'}-password"></label>
     <p class="err" role="alert"></p><button class="btn">${reg ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ'}</button>
     <p class="sw">${reg ? 'มีบัญชีแล้ว' : 'ยังไม่มีบัญชี'} <button type="button" data-act="auth" data-v="${reg ? 'login' : 'register'}">${reg ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก'}</button></p>
-    ${reg ? '' : '<p class="small soft" style="text-align:center">ลืมรหัสผ่าน ให้แจ้งผู้ดูแลระบบตั้งรหัสใหม่</p>'}
+    ${reg ? '' : '<p class="small soft" style="text-align:center">นักเรียนใช้ชื่อผู้ใช้ที่ครูแจก เข้าครั้งแรกใช้รหัสประจำตัวนักเรียนเป็นรหัสผ่าน<br>ลืมรหัสผ่าน ให้แจ้งผู้ดูแลระบบ</p>'}
     ${DEMO ? '<p class="small soft" style="text-align:center">โหมดตัวอย่าง: กรอกอะไรก็เข้าได้</p>' : ''}</form></div></div>`;
+}
+
+/** เข้าครั้งแรกด้วยรหัสที่โรงเรียนตั้งให้ ต้องตั้งรหัสของตัวเองก่อน */
+function firstView() {
+  nav++; shell();
+  $('#view').style.cssText = 'max-width:none;padding:0';
+  $('#view').innerHTML = `<div class="auth"><div class="l"><h1>สวัสดี ${esc(me.name)}</h1><p>${esc(me.klass)}<br>ตั้งรหัสผ่านของตัวเองก่อนเริ่มใช้ เพราะคนอื่นอาจรู้รหัสประจำตัวของเรา</p></div>
+  <div class="r"><form data-form="first"><h2>ตั้งค่าบัญชีครั้งแรก</h2>
+    <label class="f">ชื่อผู้ใช้ <small>ใช้ชื่อนี้ต่อ หรือเปลี่ยนก็ได้</small><input name="username" required minlength="3" maxlength="20" value="${esc(me.username)}" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+    <label class="f">รหัสผ่านใหม่ <small>อย่างน้อย 8 ตัว</small><input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+    <label class="f">พิมพ์รหัสผ่านใหม่อีกครั้ง<input name="again" type="password" required autocomplete="new-password"></label>
+    <p class="err" role="alert"></p><button class="btn">บันทึกและเริ่มใช้งาน</button><p class="sw"><button type="button" data-act="out">ออกจากระบบ</button></p></form></div></div>`;
 }
 
 /* ───────── หน้าทริป ───────── */
@@ -452,9 +466,10 @@ function profileView({ user: u, posts }) {
   ${posts.length ? `<div class="grid">${posts.map(p => `<button data-act="open" data-trip="${esc(p.tripId)}" data-post="${esc(p.id)}" aria-label="โพสต์ที่ ${esc(p.place)}">${img(p.photo, 400)}${p.count > 1 ? `<span>${p.count}</span>` : ''}</button>`).join('')}</div>` : `<div class="empty"><h2>ยังไม่มีโพสต์</h2><p>${own ? 'รูปที่ลงจะรวมอยู่ที่นี่' : ''}</p></div>`}</div>`;
 }
 function membersView(d) {
-  $('#view').innerHTML = `<div class="page"><div class="top"><h1>สมาชิก ${d.users.length} คน</h1></div>
+  $('#view').innerHTML = `<div class="page"><div class="top"><h1>สมาชิก ${d.users.length} คน</h1><button class="btn" data-act="import">${I('plus')}นำเข้ารายชื่อนักเรียน</button></div>
   <div class="codes"><div><span class="small soft">รหัสเข้าร่วมของนักเรียน</span><b>${esc(d.codes.student)}</b></div><div><span class="small soft">รหัสเข้าร่วมของครู</span><b>${esc(d.codes.teacher)}</b></div><button class="btn plain" data-act="codes">เปลี่ยนรหัสทั้งสองชุด</button></div>
-  ${d.users.map(u => `<div class="mem" data-id="${esc(u.id)}">${avatar(u)}<div>${userLink(u)} ${u.status !== 'active' ? '<span class="tag">ระงับอยู่</span>' : ''}<br><span class="small soft">${esc(u.name)} ${esc(u.klass)}</span></div>
+  <label class="f" style="margin:0 0 12px">ค้นหา<input type="search" data-find placeholder="ชื่อ ชื่อผู้ใช้ ชั้น หรือรหัสนักเรียน"></label>
+  ${d.users.map(u => `<div class="mem" data-id="${esc(u.id)}">${avatar(u)}<div>${userLink(u)} ${u.status !== 'active' ? '<span class="tag">ระงับอยู่</span>' : ''}<br><span class="small soft">${esc(u.name)} ${esc(u.klass)} ${u.studentId ? 'รหัส ' + esc(u.studentId) : ''}</span>${u.mustChange ? ' <span class="tag">ยังไม่ตั้งรหัสเอง</span>' : ''}</div>
     ${u.username === me.username ? '<span class="soft">บัญชีของคุณ</span>' : `<select data-role aria-label="สิทธิ์ของ ${esc(u.username)}">${Object.keys(ROLE).map(r => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${ROLE[r]}</option>`).join('')}</select>
     <button class="btn plain" data-act="u-pw" data-n="${esc(u.username)}">ตั้งรหัสใหม่</button><button class="btn plain" data-act="u-st" data-v="${u.status === 'active' ? 'suspended' : 'active'}">${u.status === 'active' ? 'ระงับ' : 'เปิดใช้งาน'}</button>`}</div>`).join('')}</div>`;
 }
@@ -558,8 +573,9 @@ const ACT = {
       const m = $('[data-act="more"]'); if (m && !m.disabled) await ACT.more(m);
     }
   },
-  'me-edit': () => dialog('me', 'แก้ไขโปรไฟล์', `<label class="f">รูปโปรไฟล์<input type="file" name="pic" accept="image/*"></label>${inp('name', 'ชื่อที่แสดง', me.name, 'required maxlength="60"')}${inp('klass', 'ชั้นหรือตำแหน่ง', me.klass, 'maxlength="40"')}${ta('bio', 'แนะนำตัว', me.bio, 160)}`, 'บันทึกโปรไฟล์'),
+  'me-edit': () => dialog('me', 'แก้ไขโปรไฟล์', `<label class="f">รูปโปรไฟล์<input type="file" name="pic" accept="image/*"></label>${inp('username', 'ชื่อผู้ใช้', me.username, 'required minlength="3" maxlength="20" autocapitalize="none" spellcheck="false"', 'a-z, 0-9, จุด, ขีดล่าง')}${me.fixedName ? `<p class="soft" style="margin-top:14px">ชื่อจริง: ${esc(me.name)} ${esc(me.klass)} (ถ้าผิด ให้แจ้งครู)</p>` : inp('name', 'ชื่อที่แสดง', me.name, 'required maxlength="60"') + inp('klass', 'ชั้นหรือตำแหน่ง', me.klass, 'maxlength="40"')}${ta('bio', 'แนะนำตัว', me.bio, 160)}`, 'บันทึกโปรไฟล์'),
   pw: () => dialog('pw', 'เปลี่ยนรหัสผ่าน', inp('current', 'รหัสผ่านปัจจุบัน', '', 'type="password" required autocomplete="current-password"') + inp('password', 'รหัสผ่านใหม่', '', 'type="password" required minlength="8" autocomplete="new-password"', 'อย่างน้อย 8 ตัว'), 'เปลี่ยนรหัสผ่าน'),
+  import: () => dialog('import', 'นำเข้ารายชื่อนักเรียน', `<p style="margin-top:8px">คัดลอกแถวจากไฟล์ Excel บัญชีนักเรียนมาวาง ต้องมีชื่อจริง ชั้น ชื่อผู้ใช้ และรหัสประจำตัว 5 หลัก นักเรียนที่มีบัญชีแล้วจะถูกข้าม</p><label class="f">รายชื่อ<textarea name="list" required style="min-height:220px;white-space:pre;overflow:auto" spellcheck="false"></textarea></label>`, 'สร้างบัญชี'),
   codes: async () => { if (await ask('เปลี่ยนรหัสเข้าร่วม', 'รหัสเดิมทั้งสองชุดจะใช้สมัครไม่ได้อีก สมาชิกเดิมไม่กระทบ', 'เปลี่ยนรหัส')) { await api('setCodes'); route(); } },
   'u-pw': async el => {
     const id = el.closest('.mem').dataset.id; if (!await ask(`ตั้งรหัสใหม่ให้ ${el.dataset.n}`, 'ระบบจะสุ่มรหัสให้ และรหัสเดิมจะใช้ไม่ได้ทันที', 'ตั้งรหัสใหม่')) return;
@@ -570,6 +586,26 @@ const ACT = {
 
 const FORM = {
   login: async f => enter(await api('login', f)), register: async f => enter(await api('register', f)),
+  first: async f => {
+    if (f.password !== f.again) throw new Error('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
+    const d = await api('changePassword', f); token = d.token; me = d.me; if (!DEMO) store.set(token); toast('ตั้งค่าบัญชีแล้ว'); route();
+  },
+  import: async (f, el) => {
+    const rows = [], errors = [];
+    f.list.split(/\r?\n/).filter(l => l.trim()).forEach(l => {
+      const c = l.split(/\t|,/).map(x => x.trim()), one = t => c.find(x => t.test(x)) || '';
+      const row = { studentId: one(/^\d{5}$/), username: one(/^(?=.*[a-z])[a-z0-9._]{3,20}$/i), klass: one(/^(ม\.|มัธยม)/), name: one(/^(?!ม\.|มัธยม)[ก-๙].* /) };
+      if (row.studentId && row.username && row.name) rows.push(row);
+      else if (!/username|ชื่อผู้ใช้/i.test(l)) errors.push('อ่านแถวนี้ไม่ได้: ' + l.replace(/\t/g, ' ').slice(0, 60));
+    });
+    if (!rows.length) throw new Error('ไม่พบรายชื่อที่อ่านได้ ตรวจว่าคัดลอกครบทุกคอลัมน์');
+    const b = $('.df .btn:last-child', el); let added = 0, skipped = 0;
+    for (let i = 0; i < rows.length; i += 10) { // แบ่งส่ง เพราะการเข้ารหัสรหัสผ่านใช้เวลา
+      b.textContent = `กำลังสร้าง ${i}/${rows.length}`;
+      const r = await api('importUsers', { rows: rows.slice(i, i + 10) }); added += r.added; skipped += r.skipped; errors.push(...r.errors);
+    }
+    route(); dialog('x', 'นำเข้าเสร็จแล้ว', `<p style="margin-top:8px">สร้างบัญชีใหม่ ${added} คน ข้ามคนที่มีบัญชีแล้ว ${skipped} คน</p>${errors.length ? `<p class="err">ไม่สำเร็จ ${errors.length} แถว</p><p style="white-space:pre-line">${esc(errors.join('\n'))}</p>` : ''}`, '');
+  },
   ask: () => { const r = answer; answer = null; $('#dlg').close(); r?.(true); },
   comment: async (f, el) => {
     const p = postOf(el), c = await api('comment', { postId: p.id, text: f.text });
@@ -592,7 +628,7 @@ const FORM = {
   me: async (f, el) => {
     const file = $('[name=pic]', el).files[0]; delete f.pic;
     if (file) f.avatar = (await api('uploadPhoto', { avatar: true, data: (await shrink(file, 400)).split(',')[1] })).ref;
-    me = await api('saveProfile', f); $('#dlg').close(); toast('บันทึกโปรไฟล์แล้ว'); route();
+    me = await api('saveProfile', f); $('#dlg').close(); toast('บันทึกโปรไฟล์แล้ว'); go('#/u/' + me.username);
   },
   pw: async f => { token = (await api('changePassword', f)).token; if (!DEMO) store.set(token); $('#dlg').close(); toast('เปลี่ยนรหัสผ่านแล้ว'); },
   x: () => $('#dlg').close()
@@ -630,8 +666,13 @@ document.addEventListener('scroll', e => {
   if (!e.target.classList?.contains('rail')) return;
   const n = $('.n', e.target.parentNode); if (n) n.textContent = `${Math.round(e.target.scrollLeft / e.target.clientWidth) + 1}/${e.target.children.length}`;
 }, true);
+document.addEventListener('input', e => {
+  if (!e.target.matches('[data-find]')) return;
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('.mem').forEach(m => m.hidden = !m.children[1].textContent.toLowerCase().includes(q));
+});
 window.addEventListener('hashchange', route);
-new MutationObserver(() => { if (me) $('#view').style.cssText = ''; }).observe($('#view'), { childList: true });
+new MutationObserver(() => { if (me && !me.mustChange) $('#view').style.cssText = ''; }).observe($('#view'), { childList: true });
 
 /* ───────── โหมดตัวอย่าง (ใช้เมื่อ API_URL ว่าง) บุคคลและเหตุการณ์สมมติ ───────── */
 const demoApi = DEMO ? (() => {
@@ -688,7 +729,8 @@ const demoApi = DEMO ? (() => {
     like: r => { const k = r.postId + ':' + meId; LK = LK.filter(x => x !== k); if (r.on) LK.push(k); return { likes: LK.filter(x => x.startsWith(r.postId + ':')).length, liked: r.on }; },
     comment: r => { const c = { id: id(), postId: r.postId, userId: meId, text: r.text.trim(), createdAt: new Date().toISOString() }; CM.push(c); return vc(c); },
     deleteComment: r => { CM = CM.filter(c => c.id !== r.id); return {}; },
-    saveProfile: r => { const u = U.find(x => x.id === meId); Object.assign(u, { name: r.name, klass: r.klass, bio: r.bio }, r.avatar && { avatar: files[r.avatar] }); return pub(u); },
+    importUsers: r => { let added = 0, skipped = 0; r.rows.forEach(x => U.some(u => u.studentId === x.studentId || u.username === x.username) ? skipped++ : (added++, U.push({ ...x, id: id(), role: 'student', avatar: '', bio: '', status: 'active', mustChange: true }))); return { added, skipped, errors: [] }; },
+    saveProfile: r => { const u = U.find(x => x.id === meId); if (U.some(x => x !== u && x.username === r.username)) throw new Error('ชื่อผู้ใช้นี้มีคนใช้แล้ว ลองชื่ออื่น'); Object.assign(u, { username: r.username, name: r.name, klass: r.klass, bio: r.bio }, r.avatar && { avatar: files[r.avatar] }); return pub(u); },
     changePassword: () => ({ token: 'demo' }), users: () => ({ users: U.map(pub), codes }),
     setUser: r => { const u = U.find(x => x.id === r.id); if (r.resetPassword) return { password: 'DEMO2569' }; if (r.role) u.role = r.role; if (r.status) u.status = r.status; return {}; },
     setCodes: () => codes = { student: 'NEW' + ++seq, teacher: 'KRUNEW' + ++seq }
