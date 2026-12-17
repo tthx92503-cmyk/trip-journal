@@ -126,7 +126,13 @@ main { max-width: 1000px; margin: auto; padding-bottom: 96px; }
 .shots { position: relative; background: var(--mist); }
 .shots .rail { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .shots .rail::-webkit-scrollbar { display: none; }
-.shots img { flex: 0 0 100%; width: 100%; aspect-ratio: 1; object-fit: cover; scroll-snap-align: start; }
+.slide { position: relative; flex: 0 0 100%; aspect-ratio: var(--r, 1); overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
+.slide::before { content: ""; position: absolute; inset: -30px; background: var(--bg) center/cover; filter: blur(18px) brightness(.8); }
+.slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; }
+.shots .big { position: absolute; right: 10px; bottom: 10px; background: #0E2568CC; color: #fff; } .shots .big svg { width: 20px; height: 20px; }
+#viewer { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; background: #0A1433; }
+#viewer .shots, #viewer .rail { height: 100%; background: none; } #viewer .slide { aspect-ratio: auto; height: 100%; } #viewer .slide::before { display: none; } #viewer img { cursor: default; }
+#viewer .n { right: auto; left: 16px; top: 20px; } #viewer .shut { position: absolute; top: 10px; right: 10px; background: #fff; }
 .shots .n { position: absolute; top: 12px; right: 12px; background: #0E2568CC; color: #fff; font-size: 14px; line-height: 1; padding: 6px 10px; border-radius: 20px; }
 .shots .go { position: absolute; top: calc(50% - 22px); background: #ffffffe6; display: none; }
 .shots .go.l { left: 10px; } .shots .go.r { right: 10px; }
@@ -193,7 +199,7 @@ dialog::backdrop { background: #0E2568B3; }
 dialog form { padding: 18px; } .dh { display: flex; justify-content: space-between; align-items: center; } .dh h2 { font-size: 22px; } .df { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
 .pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
 .pick > * { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; }
-.pick img { width: 100%; height: 100%; object-fit: cover; }
+.pick img { width: 100%; height: 100%; object-fit: contain; background: var(--mist); }
 .pick .rm { position: absolute; top: 0; right: 0; width: 36px; height: 36px; display: grid; place-items: center; color: #fff; background: #0E2568CC; border-radius: 0 0 0 8px; } .pick .rm svg { width: 18px; height: 18px; }
 .pick label { border: 2px dashed #8FA5DC; color: var(--blue); display: grid; place-content: center; justify-items: center; font-size: 14px; cursor: pointer; text-align: center; }
 .pick label:focus-within { outline: 3px solid #F2A900; }
@@ -209,7 +215,7 @@ dialog form { padding: 18px; } .dh { display: flex; justify-content: space-betwe
 .paper table { width: 100%; border-collapse: collapse; margin: 18px 0; } .paper th, .paper td { border: 1px solid #8a94b5; padding: 6px 10px; text-align: left; vertical-align: top; overflow-wrap: anywhere; white-space: pre-line; } .paper th { width: 30%; font-weight: 600; }
 .paper h2 { font-size: 19px; margin: 24px 0 4px; border-top: 3px solid var(--red); padding-top: 10px; break-after: avoid; } .paper h2 + p { break-after: avoid; }
 .ent { margin: 10px 0 16px; break-inside: avoid; } .ent p { white-space: pre-line; overflow-wrap: anywhere; }
-.ent .g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; } .ent .g img { width: 100%; aspect-ratio: 4/3; object-fit: cover; }
+.ent .g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; } .ent .g img { width: 100%; aspect-ratio: 4/3; object-fit: contain; background: #F3F6FD; }
 .sig { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; text-align: center; margin-top: 64px; break-inside: avoid; } .sig span { display: block; border-top: 1px dotted var(--ink); padding-top: 4px; }
 
 @media (min-width: 860px) {
@@ -236,6 +242,7 @@ dialog form { padding: 18px; } .dh { display: flex; justify-content: space-betwe
 <main id="view"><div class="load">กำลังโหลด</div></main>
 <div id="tabs"></div>
 <dialog id="dlg" aria-labelledby="dt"></dialog>
+<dialog id="viewer" aria-label="ดูรูปเต็ม"></dialog>
 <div id="toast" role="status"></div>
 
 <script>
@@ -252,6 +259,7 @@ const PATHS = {
   chat: '<path d="M20.500 11.500a8 8 0 0 1-11.700 7.100L4 20l1.400-4.500A8 8 0 1 1 20.500 11.500Z"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/>', edit: '<path d="M4 20l1-4.500L16.500 4 20 7.500 8.500 19 4 20Z"/>',
   print: '<path d="M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  big: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   l: '<path d="M15 5l-7 7 7 7"/>', r: '<path d="M9 5l7 7-7 7"/>', cam: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/>'
 };
 const I = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`;
@@ -468,6 +476,26 @@ function drawFeed() {
   $('#feed').innerHTML = cur.posts.length ? cur.posts.map(postHtml).join('') + (cur.more ? '<button class="btn plain more" data-act="more">ดูโพสต์เพิ่ม</button>' : '')
     : `<div class="empty">${art(cur.place ? spotOf(cur.place) : 'all')}<h2>${cur.place ? 'ยังไม่มีรูปที่จุดนี้' : 'ยังไม่มีรูปในทริปนี้'}</h2><p>${cur.place ? esc(cur.place) : 'รูปที่ลงจะขึ้นตามจุดแวะบนเส้นทาง'}</p>${cur.trip.status === 'open' ? '<button class="btn" data-act="compose">ลงรูปแรก</button>' : ''}</div>`;
 }
+/** กรอบใช้สัดส่วนของรูปแรก (ไม่แคบกว่า 3:4) ทุกรูปแสดงเต็มใบ ส่วนที่เหลือเติมด้วยภาพเบลอ */
+const RATIO = new Map();
+const frame = v => Math.min(1.91, Math.max(.75, v)).toFixed(3);
+function shotsHtml(p, w) {
+  const n = p.photos.length, r0 = RATIO.get(p.photos[0]);
+  return `<div class="shots" ${r0 ? `style="--r:${frame(r0)}"` : ''}><div class="rail" ${n > 1 ? 'tabindex="0" role="group" aria-label="รูปในโพสต์ เลื่อนซ้ายขวา"' : ''}>${p.photos.map((x, i) => `<div class="slide">${img(x, w, `รูปที่ ${i + 1} จาก ${p.place}`)}</div>`).join('')}</div>
+    ${n > 1 ? `<span class="n">1/${n}</span><button class="ico go l" data-act="slide" data-v="-1" aria-label="รูปก่อนหน้า">${I('l')}</button><button class="ico go r" data-act="slide" data-v="1" aria-label="รูปถัดไป">${I('r')}</button>` : ''}
+    ${w < 1600 ? `<button class="ico big" data-act="view" aria-label="ดูรูปเต็มจอ">${I('big')}</button>` : `<button class="ico shut" data-act="unview" aria-label="ปิด">${I('x')}</button>`}</div>`;
+}
+document.addEventListener('load', e => {
+  const el = e.target, s = el.parentNode; if (!s?.classList?.contains('slide') || !el.naturalHeight) return;
+  const v = el.naturalWidth / el.naturalHeight, box = s.closest('.shots'); RATIO.set(el.dataset.pid, v);
+  if (s === s.parentNode.firstElementChild) box.style.setProperty('--r', frame(v));
+  s.style.setProperty('--bg', `url("${el.src}")`);
+}, true);
+function openViewer(shots) {
+  const p = postOf(shots), at = $('.rail', shots), i = Math.round(at.scrollLeft / at.clientWidth), v = $('#viewer'); if (!p) return;
+  v.innerHTML = shotsHtml(p, 1600); v.showModal();
+  const rail = $('.rail', v); rail.scrollLeft = i * rail.clientWidth; rail.focus();
+}
 const cmsHtml = p => (p.commentCount > p.comments.length ? `<button class="all" data-act="all">ดูความคิดเห็นทั้งหมด ${p.commentCount} รายการ</button>` : '') +
   p.comments.map(c => `<div class="c ${c.state === 'wait' ? 'wait' : ''}"><p>${userLink(c.author)} ${esc(c.text)} ${c.state === 'fail' ? `<button class="small redo" data-act="c-redo" data-c="${esc(c.id)}">ส่งไม่สำเร็จ กดส่งอีกครั้ง</button>` : `<span class="small soft">${ago(c.createdAt)}</span>`}</p>${c.canDelete || c.state === 'fail' ? `<button class="x" data-act="c-del" data-c="${esc(c.id)}" aria-label="ลบความคิดเห็น">${I('x')}</button>` : ''}</div>`).join('');
 /** วาดเฉพาะส่วนคอมเมนต์ ช่องที่กำลังพิมพ์และรูปไม่กระตุก */
@@ -477,12 +505,10 @@ function paintCms(p) {
 }
 const userLink = u => u.username ? `<a class="who" href="#/u/${esc(u.username)}">${esc(u.username)}</a>` : `<span class="who">${esc(u.name)}</span>`;
 function postHtml(p) {
-  const n = p.photos.length;
   return `<article class="post" id="p-${esc(p.id)}" data-id="${esc(p.id)}">
   <header>${avatar(p.author)}<div>${userLink(p.author)} <span class="small soft">${esc(p.author.name)} ${esc(p.author.klass)}</span><span class="where">${art(spotOf(p.place))}<span>${esc(p.place)}, ${thTime(p.visitedAt)}</span></span></div>
     ${p.canEdit ? `<button class="ico" data-act="post-edit" aria-label="แก้ไขโพสต์">${I('edit')}</button>` : ''}${p.canDelete ? `<button class="ico" data-act="post-del" aria-label="ลบโพสต์">${I('trash')}</button>` : ''}</header>
-  <div class="shots"><div class="rail" ${n > 1 ? 'tabindex="0" role="group" aria-label="รูปในโพสต์ เลื่อนซ้ายขวา"' : ''}>${p.photos.map((x, i) => img(x, 1000, `รูปที่ ${i + 1} จาก ${p.place}`)).join('')}</div>
-    ${n > 1 ? `<span class="n">1/${n}</span><button class="ico go l" data-act="slide" data-v="-1" aria-label="รูปก่อนหน้า">${I('l')}</button><button class="ico go r" data-act="slide" data-v="1" aria-label="รูปถัดไป">${I('r')}</button>` : ''}</div>
+  ${shotsHtml(p, 1000)}
   <div class="react"><button data-act="like" aria-pressed="${p.liked}" aria-label="ถูกใจ">${I('heart')}<span>${p.likes || ''}</span></button>
     <button data-act="focus" aria-label="แสดงความคิดเห็น">${I('chat')}<span>${p.commentCount || ''}</span></button></div>
   ${p.caption ? `<p class="say">${esc(p.caption)}</p>` : ''}
@@ -615,6 +641,7 @@ const ACT = {
   like: el => { const p = postOf(el); like(p, !p.liked); },
   focus: el => $('.write input', el.closest('.post')).focus(),
   slide: el => { const r = $('.rail', el.closest('.shots')); r.scrollBy({ left: r.clientWidth * el.dataset.v, behavior: 'smooth' }); },
+  view: el => openViewer(el.closest('.shots')), unview: () => $('#viewer').close(),
   all: async el => { const p = postOf(el); const d = await api('comments', { postId: p.id }), own = p.comments.filter(c => c.state); p.comments = [...d, ...own]; p.commentCount = p.comments.length; paintCms(p); },
   'c-redo': el => { const p = postOf(el); return sendComment(p, p.comments.find(c => c.id === el.dataset.c)); },
   'c-del': async el => {
@@ -727,8 +754,14 @@ document.addEventListener('change', async e => {
     }
   } catch (err) { toast(err.message); if (el.matches('[data-role]')) route(); }
 });
+let tapT; // แตะครั้งเดียว = ดูเต็มจอ, แตะสองครั้ง = ถูกใจ
+document.addEventListener('click', e => {
+  const s = e.target.closest('.post .shots'); if (!s || e.target.closest('button')) return;
+  clearTimeout(tapT); if (e.detail < 2) tapT = setTimeout(() => s.isConnected && openViewer(s), 300);
+});
 document.addEventListener('dblclick', e => {
-  const s = e.target.closest('.shots'); if (!s || e.target.closest('button')) return;
+  const s = e.target.closest('.post .shots'); if (!s || e.target.closest('button')) return;
+  clearTimeout(tapT);
   like(postOf(s), true); const h = document.createElement('div'); h.className = 'pop'; h.innerHTML = I('heart'); s.append(h); setTimeout(() => h.remove(), 750);
 });
 document.addEventListener('scroll', e => {
@@ -745,14 +778,14 @@ new MutationObserver(() => { if (me && !me.mustChange) $('#view').style.cssText 
 
 /* ───────── โหมดตัวอย่าง (ใช้เมื่อ API_URL ว่าง) บุคคลและเหตุการณ์สมมติ ───────── */
 const demoApi = DEMO ? (() => {
-  const svg = (bg, s) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600"><rect width="600" height="600" fill="${bg}"/>${s}</svg>`);
+  const svg = (bg, s, vb = [0, 0, 600, 600]) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${vb[2]}" height="${vb[3]}" viewBox="${vb.join(' ')}"><rect width="600" height="600" fill="${bg}"/>${s}</svg>`);
   const hill = (c, y) => `<path fill="${c}" d="M0 ${y}q150-90 300-20t300-30v400H0z"/>`;
   const S = {
-    bus: svg('#F9D9A0', `<circle cx="450" cy="150" r="60" fill="#FFF3CF"/>${hill('#8FB57A', 370)}<path fill="#4B5675" d="M0 455h600v145H0z"/><path stroke="#fff" stroke-width="8" stroke-dasharray="50 40" d="M0 535h600"/><rect x="70" y="255" width="450" height="190" rx="26" fill="#16389C"/><path fill="#D3203A" d="M70 375h450v28H70z"/><g fill="#CFE4FF"><rect x="96" y="282" width="78" height="66" rx="8"/><rect x="188" y="282" width="78" height="66" rx="8"/><rect x="280" y="282" width="78" height="66" rx="8"/><rect x="372" y="282" width="126" height="66" rx="8"/></g><g fill="#20263F"><circle cx="170" cy="447" r="38"/><circle cx="420" cy="447" r="38"/></g><g fill="#C9D1E8"><circle cx="170" cy="447" r="15"/><circle cx="420" cy="447" r="15"/></g>`),
-    expo: svg('#BFE3F5', `<circle cx="470" cy="120" r="50" fill="#FFF3C4"/>${hill('#8CBF7C', 300)}<path fill="#E9F6FF" stroke="#6E9CB8" stroke-width="8" d="M150 330a150 150 0 0 1 300 0z"/><path fill="none" stroke="#6E9CB8" stroke-width="6" d="M300 180v150M225 200q-20 60-20 130M375 200q20 60 20 130M170 262h260"/><path fill="#E4577A" d="M0 372q150-60 300-20t300-20v70q-150-20-300 15T0 432z"/><path fill="#F6C431" d="M0 432q150 25 300-15t300-15v70q-150-20-300 15T0 502z"/><path fill="#7C4BA0" d="M0 502q150 25 300-15t300-15v128H0z"/>`),
-    flower: svg('#5E9A5A', `<path stroke="#2F6B3A" stroke-width="16" fill="none" d="M300 330v270M150 250v350M460 230v370"/>${[[300, 260, 1.500, '#E4577A'], [150, 210, 1, '#F6C431'], [460, 180, 1.100, '#fff']].map(([x, y, k, c]) => `<g transform="translate(${x} ${y}) scale(${k})" fill="${c}">${[0, 60, 120, 180, 240, 300].map(a => `<ellipse rx="26" ry="46" cy="-46" transform="rotate(${a})"/>`).join('')}<circle r="26" fill="#A85B13"/></g>`).join('')}`),
+    bus: svg('#F9D9A0', `<circle cx="450" cy="150" r="60" fill="#FFF3CF"/>${hill('#8FB57A', 370)}<path fill="#4B5675" d="M0 455h600v145H0z"/><path stroke="#fff" stroke-width="8" stroke-dasharray="50 40" d="M0 535h600"/><rect x="70" y="255" width="450" height="190" rx="26" fill="#16389C"/><path fill="#D3203A" d="M70 375h450v28H70z"/><g fill="#CFE4FF"><rect x="96" y="282" width="78" height="66" rx="8"/><rect x="188" y="282" width="78" height="66" rx="8"/><rect x="280" y="282" width="78" height="66" rx="8"/><rect x="372" y="282" width="126" height="66" rx="8"/></g><g fill="#20263F"><circle cx="170" cy="447" r="38"/><circle cx="420" cy="447" r="38"/></g><g fill="#C9D1E8"><circle cx="170" cy="447" r="15"/><circle cx="420" cy="447" r="15"/></g>`, [0, 130, 600, 400]),
+    expo: svg('#BFE3F5', `<circle cx="470" cy="120" r="50" fill="#FFF3C4"/>${hill('#8CBF7C', 300)}<path fill="#E9F6FF" stroke="#6E9CB8" stroke-width="8" d="M150 330a150 150 0 0 1 300 0z"/><path fill="none" stroke="#6E9CB8" stroke-width="6" d="M300 180v150M225 200q-20 60-20 130M375 200q20 60 20 130M170 262h260"/><path fill="#E4577A" d="M0 372q150-60 300-20t300-20v70q-150-20-300 15T0 432z"/><path fill="#F6C431" d="M0 432q150 25 300-15t300-15v70q-150-20-300 15T0 502z"/><path fill="#7C4BA0" d="M0 502q150 25 300-15t300-15v128H0z"/>`, [0, 60, 600, 450]),
+    flower: svg('#5E9A5A', `<path stroke="#2F6B3A" stroke-width="16" fill="none" d="M300 330v270M150 250v350M460 230v370"/>${[[300, 260, 1.500, '#E4577A'], [150, 210, 1, '#F6C431'], [460, 180, 1.100, '#fff']].map(([x, y, k, c]) => `<g transform="translate(${x} ${y}) scale(${k})" fill="${c}">${[0, 60, 120, 180, 240, 300].map(a => `<ellipse rx="26" ry="46" cy="-46" transform="rotate(${a})"/>`, [120, 0, 337, 600]).join('')}<circle r="26" fill="#A85B13"/></g>`).join('')}`),
     china: svg('#FBE3C0', `${hill('#A9C59A', 380)}<path fill="#B3182F" d="M120 300h30v200h-30zM450 300h30v200h-30zM235 300h26v200h-26zM339 300h26v200h-26z"/><path fill="#8A1226" d="M105 290h390v28H105z"/><path fill="#1F6B58" d="M50 290q60-14 90-80h320q30 66 90 80-30 12-60 8H110q-30 4-60-8z"/><path fill="#1F6B58" d="M140 175q50-10 80-65h160q30 55 80 65-20 12-50 8H190q-30 4-50-8z"/><path fill="#B3182F" d="M200 180h200v32H200z"/><path fill="#E9A820" d="M130 206h340v10H130zM215 106h170v10H215z"/><g fill="#D3203A"><ellipse cx="195" cy="350" rx="20" ry="25"/><ellipse cx="300" cy="350" rx="20" ry="25"/><ellipse cx="405" cy="350" rx="20" ry="25"/></g><path fill="#D8CBB5" d="M80 500h440v24H80z"/><path fill="#8FB6C9" d="M0 524h600v76H0z"/>`),
-    pot: svg('#3B2A24', `<path fill="#5A4136" d="M0 470h600v130H0z"/><ellipse cx="300" cy="482" rx="150" ry="18" fill="#2A1D18"/><path fill="#EBCB9C" d="M232 110h136l-18 70q130 40 130 150 0 90-110 140H230q-110-50-110-140 0-110 130-150z"/><g fill="none" stroke="#A8321F" stroke-width="13" stroke-linecap="round"><path d="M243 138h114M252 170h96"/><path d="M210 320a26 26 0 1 1 26 26 50 50 0 1 1 50-50 M390 320a26 26 0 1 0-26 26 50 50 0 1 0-50-50"/><path d="M134 330q10 70 70 108M466 330q-10 70-70 108M225 430q75 32 150 0M160 250q50-45 140-45t140 45"/></g>`),
+    pot: svg('#3B2A24', `<path fill="#5A4136" d="M0 470h600v130H0z"/><ellipse cx="300" cy="482" rx="150" ry="18" fill="#2A1D18"/><path fill="#EBCB9C" d="M232 110h136l-18 70q130 40 130 150 0 90-110 140H230q-110-50-110-140 0-110 130-150z"/><g fill="none" stroke="#A8321F" stroke-width="13" stroke-linecap="round"><path d="M243 138h114M252 170h96"/><path d="M210 320a26 26 0 1 1 26 26 50 50 0 1 1 50-50 M390 320a26 26 0 1 0-26 26 50 50 0 1 0-50-50"/><path d="M134 330q10 70 70 108M466 330q-10 70-70 108M225 430q75 32 150 0M160 250q50-45 140-45t140 45"/></g>`, [75, 0, 450, 600]),
     lunch: svg('#DCE9C8', `<circle cx="300" cy="310" r="215" fill="#fff"/><circle cx="300" cy="310" r="180" fill="#EDF1FA"/><circle cx="232" cy="285" r="82" fill="#FFFDF4"/><path fill="#B9622E" d="M318 205q96-8 118 72 4 46-60 38-82-22-58-110z"/><circle cx="356" cy="390" r="56" fill="#7FA650"/><g fill="#D3203A"><circle cx="340" cy="376" r="10"/><circle cx="376" cy="398" r="10"/><circle cx="350" cy="412" r="8"/></g>`)
   };
   let seq = 100; const id = () => 'd' + ++seq, T0 = Date.now();
