@@ -434,16 +434,18 @@ function createPost_(r, me) {
   if (!refs.length) fail_('เลือกรูปอย่างน้อย 1 รูป');
   if (refs.length > CONFIG.MAX_PHOTOS_PER_POST) fail_('แนบได้ไม่เกิน ' + CONFIG.MAX_PHOTOS_PER_POST + ' รูปต่อโพสต์');
   const post = Object.assign({
-    id: newId_(), tripId: r.tripId, userId: me.id,
+    id: cid_(r.cid), tripId: r.tripId, userId: me.id,
     photos: refs.map(function (x) { return openRef_(x, me); }).join(','),
     createdAt: now_(), editedAt: ''
   }, postFields_(r));
-  withLock_(function () {
-    if (byId_('Trips', r.tripId).status !== 'open') fail_('ทริปนี้ปิดรับโพสต์แล้ว');
-    append_('Posts', post);
-  });
+  const trip = read_('Trips').filter(function (t) { return t.id === r.tripId; })[0] || byId_('Trips', r.tripId);
+  if (trip.status !== 'open') fail_('ทริปนี้ปิดรับโพสต์แล้ว');
+  add_('Posts', post);
   return viewPosts_([post], me)[0];
 }
+
+/** หน้าเว็บส่งรหัสประจำรายการมา ถ้าส่งซ้ำเพราะเน็ตหลุดจะไม่เกิดรายการซ้อน */
+function cid_(v) { return /^[a-f0-9]{20}$/.test(String(v || '')) ? String(v) : newId_(); }
 
 function editPost_(r, me) {
   const d = postFields_(r);
@@ -494,13 +496,14 @@ function image_(r) {
 function like_(r, me) {
   postExists_(r.postId);
   const id = r.postId + ':' + me.id;
-  return withLock_(function () {
-    const rows = read_('Likes', true).filter(function (l) { return l.postId === r.postId; });
-    const has = rows.some(function (l) { return l.id === id; });
-    if (r.on && !has) append_('Likes', { id: id, postId: r.postId, userId: me.id, createdAt: now_() });
-    if (!r.on && has) remove_('Likes', function (l) { return l.id === id; });
-    return { likes: rows.length + (r.on && !has ? 1 : 0) - (!r.on && has ? 1 : 0), liked: !!r.on };
-  });
+  const rows = read_('Likes').filter(function (l) { return l.postId === r.postId; });
+  const others = rows.filter(function (l) { return l.id !== id; }).length;
+  if (r.on) {
+    if (others === rows.length) add_('Likes', { id: id, postId: r.postId, userId: me.id, createdAt: now_() });
+  } else {
+    withLock_(function () { remove_('Likes', function (l) { return l.id === id; }); });
+  }
+  return { likes: others + (r.on ? 1 : 0), liked: !!r.on };
 }
 
 /** ตรวจจากแคชก่อน (เร็วกว่าเปิดชีตมาก) ไม่เจอจึงอ่านชีตจริง */
@@ -515,10 +518,10 @@ function comments_(r, me) {
 }
 
 function comment_(r, me) {
-  const c = { id: newId_(), postId: r.postId, userId: me.id, text: text_(r.text, 500, 'ความคิดเห็น', true), createdAt: now_() };
+  const c = { id: cid_(r.cid), postId: r.postId, userId: me.id, text: text_(r.text, 500, 'ความคิดเห็น', true), createdAt: now_() };
   throttleCheck_('comment:' + me.id, 60);
   postExists_(r.postId);
-  withLock_(function () { append_('Comments', c); });
+  add_('Comments', c);
   throttleHit_('comment:' + me.id);
   return viewComment_(c, userMap_(), me);
 }
@@ -554,7 +557,10 @@ function sheet_(name) {
   return SS_.getSheetByName(name);
 }
 
-/** fresh = true อ่านจากชีตโดยตรง (ใช้ก่อนเขียนเสมอ) */
+/**
+ * fresh = true อ่านจากชีตโดยตรง ได้ทุกแถวตามจริง (ใช้ก่อนแก้หรือลบ)
+ * แบบปกติอ่านผ่านแคช และนับรายการ id ซ้ำเป็นรายการเดียว (เกิดได้เมื่อหน้าเว็บส่งซ้ำเพราะเน็ตหลุด)
+ */
 function read_(name, fresh) {
   if (!fresh && MEMO_[name]) return MEMO_[name];
   const cache = CacheService.getScriptCache();
@@ -577,12 +583,16 @@ function read_(name, fresh) {
   const sh = sheet_(name);
   const last = sh.getLastRow();
   const values = last > 1 ? sh.getRange(2, 1, last - 1, cols.length).getValues() : [];
+  const seen = {};
   const rows = values.map(function (v, i) {
     const o = {};
     cols.forEach(function (c, j) { o[c] = String(v[j]).replace(/^\u200B/, ''); });
     if (fresh) o._row = i + 2;
     return o;
-  }).filter(function (o) { return o.id; });
+  }).filter(function (o) {
+    if (!o.id || (!fresh && seen[o.id])) return false;
+    return (seen[o.id] = true);
+  });
 
   if (!fresh) {
     MEMO_[name] = rows;
@@ -607,6 +617,18 @@ function touch_(name) {
   SpreadsheetApp.flush();
   delete MEMO_[name];
   CacheService.getScriptCache().put('v:' + name, randomCode_(8), 21600);
+}
+
+/**
+ * เพิ่มแถวท้ายชีตโดยไม่ต้องต่อคิวล็อก (appendRow ของ Google รับหลายคนพร้อมกันได้ แถวไม่ทับกัน)
+ * ใช้กับโพสต์ คอมเมนต์ และไลค์ ซึ่งมีคนทำพร้อมกันมาก; \u200B กันชีตแปลงข้อความเป็นวันที่ ตัวเลข หรือสูตร
+ */
+function add_(name, obj) {
+  sheet_(name).appendRow(TABLES[name].map(function (c) {
+    const s = obj[c] === undefined || obj[c] === null ? '' : String(obj[c]);
+    return s && '\u200B' + s;
+  }));
+  touch_(name);
 }
 
 function append_(name, obj) { appendAll_(name, [obj]); }
@@ -645,7 +667,8 @@ function byId_(name, id) {
 
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(25000)) fail_('มีคนใช้งานพร้อมกันมาก ลองใหม่อีกครั้ง');
+  // รอไม่นาน เพราะคำขอที่รออยู่ก็กินโควตา 30 งานพร้อมกันของ Google; หน้าเว็บจะลองใหม่เอง
+  if (!lock.tryLock(8000)) fail_('มีคนใช้งานพร้อมกันมาก ลองใหม่อีกครั้ง', 'BUSY');
   try { return fn(); } finally { lock.releaseLock(); }
 }
 
