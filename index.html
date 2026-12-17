@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#16389C">
+<title>บันทึกทัศนศึกษา</title>
+
+<script>
+/* ═══════ ตั้งค่าตรงนี้ที่เดียว ═══════
+   วาง URL ของ Apps Script (ลงท้ายด้วย /exec) ระหว่างเครื่องหมายคำพูด
+   ถ้าเว้นว่างไว้ หน้าเว็บจะทำงานในโหมดตัวอย่าง */
+const API_URL = '';
+const SCHOOL = 'โรงเรียนสามผงวิทยาคม';
+/* จุดแวะที่เติมให้อัตโนมัติเมื่อกดสร้างทริปใหม่ (แก้ในฟอร์มทริปได้เสมอ) */
+const DEFAULT_STOPS = [
+  'โรงเรียนสามผงวิทยาคม',
+  'มหกรรมพืชสวนโลก',
+  'ศูนย์วัฒนธรรมไทย-จีน',
+  'พิพิธภัณฑสถานแห่งชาติบ้านเชียง',
+  'กลับโรงเรียนสามผงวิทยาคม'
+];
+</script>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/bai-jamjuree@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/bai-jamjuree@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-thai-looped@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-thai-looped@5/600.css">
+
+<style>
+:root {
+  --blue: #16389C; --deep: #0E2568; --red: #D3203A; --ink: #16204A; --soft: #55618C;
+  --mist: #EAF0FC; --line: #CBD7F2; --white: #fff;
+  --head: "Bai Jamjuree", "Leelawadee UI", Thonburi, sans-serif;
+  --body: "IBM Plex Sans Thai Looped", "Leelawadee UI", Thonburi, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 72px; }
+body { margin: 0; background: var(--mist); color: var(--ink); font: 16px/1.7 var(--body); }
+h1, h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.35; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+img { display: block; max-width: 100%; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; }
+a { color: var(--blue); text-underline-offset: 3px; }
+svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+:focus-visible { outline: 3px solid #F2A900; outline-offset: 2px; border-radius: 4px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.soft { color: var(--soft); }
+.small { font-size: 14px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 18px; border-radius: 8px; font-weight: 600; background: var(--blue); color: #fff; text-decoration: none; }
+.btn:hover { background: var(--deep); }
+.btn.plain { background: #fff; color: var(--blue); box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn.plain:hover { background: var(--mist); }
+.btn.danger { background: var(--red); }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn svg.i { width: 20px; height: 20px; }
+.ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; color: var(--ink); }
+.ico:hover { background: var(--mist); }
+
+/* แถบบน */
+.demo { background: #FFE9A8; color: #4A3500; font-size: 14px; padding: 6px 16px; text-align: center; }
+.bar { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 1px solid var(--line); }
+.bar > div { max-width: 1000px; margin: auto; height: 60px; padding: 0 16px; display: flex; align-items: center; gap: 4px; }
+.brand { font: 700 19px/1.2 var(--head); color: var(--blue); text-decoration: none; margin-right: auto; }
+.brand small { display: block; font: 400 13px/1.4 var(--body); color: var(--soft); }
+.bar nav a, .bar nav button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; color: var(--ink); text-decoration: none; border-radius: 8px; }
+.bar nav { display: none; } @media (max-width: 859px) { .bar .wide { display: none; } }
+.bar nav a:hover { background: var(--mist); }
+[aria-current="page"] { color: var(--blue) !important; font-weight: 600; }
+
+.tabs { position: fixed; inset: auto 0 0; z-index: 10; display: grid; grid-template-columns: repeat(4, 1fr); background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.tabs a, .tabs button { display: grid; justify-items: center; align-content: center; min-height: 58px; font-size: 13px; line-height: 1.5; color: var(--soft); text-decoration: none; }
+.tabs .add svg { background: var(--red); color: #fff; border-radius: 8px; padding: 2px; width: 28px; height: 28px; }
+main { max-width: 1000px; margin: auto; padding-bottom: 96px; }
+
+.av { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; overflow: hidden; color: #fff; font: 600 17px/1 var(--head); }
+.av img { width: 100%; height: 100%; object-fit: cover; }
+.av.s { width: 30px; height: 30px; font-size: 13px; }
+.av.l { width: 88px; height: 88px; font-size: 36px; }
+
+/* หัวทริป + เส้นทาง (จุดเด่นของหน้า) */
+.trip { background: var(--blue); color: #fff; padding: 24px 16px 22px; }
+.trip h1 { font-size: clamp(26px, 6.4vw, 42px); }
+.trip p { margin-top: 6px; color: #DCE6FF; }
+.route { background: #fff; border-bottom: 1px solid var(--line); overflow-x: auto; display: flex; padding: 16px 8px 14px; scrollbar-width: thin; }
+.stop { position: relative; flex: 0 0 124px; display: grid; justify-items: center; align-content: start; text-align: center; padding: 0 6px; font-size: 14px; line-height: 1.45; }
+.stop::before { content: ""; position: absolute; top: 34px; left: 0; right: 0; height: 5px; background: var(--red); }
+.stop:first-child::before { left: 50%; } .stop:last-child::before { right: 50%; } .stop:only-child::before { display: none; }
+.stop .pic { position: relative; width: 72px; height: 72px; border-radius: 50%; border: 4px solid var(--red); background: #fff; overflow: hidden; display: grid; place-items: center; color: var(--red); }
+.stop .pic img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; border: 2px solid #fff; }
+.stop[aria-pressed="true"] .pic { border-color: var(--blue); box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--blue); color: var(--blue); }
+.stop b { font-weight: 600; margin-top: 10px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.stop span { color: var(--soft); font-size: 13px; }
+.stop span.no { position: absolute; top: 52px; left: calc(50% + 14px); min-width: 24px; height: 24px; border-radius: 12px; background: var(--red); color: #fff; border: 2px solid #fff; font: 600 13px/20px var(--head); }
+.stop.todo .pic { border-style: dashed; } .stop.todo .pic svg { width: 28px; height: 28px; }
+.stop[aria-pressed="true"] .no { background: var(--blue); }
+
+.info { background: #fff; padding: 16px; border-bottom: 1px solid var(--line); }
+.info summary { font-weight: 600; min-height: 32px; cursor: pointer; }
+.info dl { margin: 8px 0 14px; }
+.info dt { color: var(--soft); font-size: 14px; margin-top: 8px; }
+.info dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* โพสต์ */
+.post { background: #fff; margin-top: 12px; border-block: 1px solid var(--line); }
+.post header { display: flex; align-items: center; gap: 10px; padding: 10px 6px 10px 16px; }
+.post header > div { flex: 1; min-width: 0; line-height: 1.45; }
+.who { font-weight: 600; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.who:hover { text-decoration: underline; }
+.where { display: block; font-size: 14px; color: var(--soft); }
+.shots { position: relative; background: var(--mist); }
+.shots .rail { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.shots .rail::-webkit-scrollbar { display: none; }
+.shots img { flex: 0 0 100%; width: 100%; aspect-ratio: 1; object-fit: cover; scroll-snap-align: start; }
+.shots .n { position: absolute; top: 12px; right: 12px; background: #0E2568CC; color: #fff; font-size: 14px; line-height: 1; padding: 6px 10px; border-radius: 20px; }
+.shots .go { position: absolute; top: calc(50% - 22px); background: #ffffffe6; display: none; }
+.shots .go.l { left: 10px; } .shots .go.r { right: 10px; }
+.pop { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: #fff; }
+.pop svg { width: 110px; height: 110px; fill: var(--red); stroke: #fff; animation: pop .7s ease-out forwards; }
+@keyframes pop { 0% { transform: scale(.3); opacity: 0 } 35% { transform: scale(1.1); opacity: 1 } 100% { transform: scale(1); opacity: 0 } }
+.react { display: flex; align-items: center; padding: 4px 8px 0; }
+.react button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; border-radius: 8px; }
+.react [aria-pressed="true"] svg { fill: var(--red); stroke: var(--red); }
+.say { padding: 4px 16px 0; overflow-wrap: anywhere; white-space: pre-line; }
+.learn { margin: 12px 16px 0; padding: 10px 14px; background: var(--mist); border-radius: 8px; overflow-wrap: anywhere; white-space: pre-line; }
+.learn b { display: block; font-size: 14px; color: var(--blue); }
+.cms { padding: 10px 16px 0; }
+.cms .c { display: flex; align-items: flex-start; gap: 6px; }
+.cms .c p { flex: 1; overflow-wrap: anywhere; min-width: 0; }
+.cms .x { color: var(--soft); width: 32px; height: 28px; display: grid; place-items: center; flex: none; }
+.cms .x svg { width: 16px; height: 16px; }
+.all { color: var(--soft); min-height: 36px; }
+.write { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 6px 8px 6px 16px; border-top: 1px solid var(--line); }
+.write input { flex: 1; min-width: 0; border: 0; background: none; min-height: 44px; outline-offset: -3px; }
+.write button { color: var(--blue); font-weight: 600; padding: 0 10px; min-height: 44px; }
+.write input:placeholder-shown ~ button { color: var(--soft); }
+
+.empty { text-align: center; padding: 56px 24px; }
+.empty h2 { font-size: 22px; margin-bottom: 6px; } .empty .btn { margin-top: 18px; }
+.more { display: block; margin: 20px auto; }
+.load { padding: 56px; text-align: center; color: var(--soft); }
+
+/* รายการทริป / โปรไฟล์ / สมาชิก */
+.page { padding: 20px 16px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.top h1 { font-size: 28px; }
+.trow { display: grid; grid-template-columns: 112px 1fr; background: #fff; border-radius: 10px; overflow: hidden; margin-bottom: 12px; color: inherit; text-decoration: none; }
+.trow:hover h2 { text-decoration: underline; }
+.trow .cv { background: var(--blue); min-height: 124px; position: relative; display: grid; place-items: center; color: #fff; }
+.trow .cv img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.trow > div:last-child { padding: 12px 14px; min-width: 0; line-height: 1.55; } .trow h2 { font-size: 18px; }
+.tag { display: inline-block; font-size: 13px; line-height: 1.6; padding: 0 8px; border-radius: 4px; background: var(--mist); color: var(--soft); }
+.ph { display: flex; gap: 18px; align-items: center; } .ph h1 { font-size: 24px; } .ph > div:last-child { min-width: 0; overflow-wrap: anywhere; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin: 22px -16px 0; }
+.grid button { position: relative; aspect-ratio: 1; background: var(--line); }
+.grid img { width: 100%; height: 100%; object-fit: cover; }
+.grid span { position: absolute; top: 6px; right: 6px; background: #0E2568CC; color: #fff; font-size: 13px; line-height: 1; padding: 4px 7px; border-radius: 10px; }
+.codes { background: #fff; border-radius: 10px; padding: 16px; margin-bottom: 16px; display: flex; gap: 12px 32px; flex-wrap: wrap; align-items: end; }
+.codes b { display: block; font: 700 22px/1.4 var(--head); user-select: all; }
+.mem { background: #fff; padding: 10px 14px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.mem > div:nth-child(2) { flex: 1 1 180px; min-width: 0; line-height: 1.45; } .mem select { width: auto; }
+
+/* ฟอร์ม */
+label.f { display: block; margin-top: 14px; font-weight: 600; } label.f small { font-weight: 400; color: var(--soft); font-size: 14px; }
+label.f input, label.f textarea, select { display: block; width: 100%; font-weight: 400; min-height: 46px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; margin-top: 4px; }
+label.f textarea { min-height: 92px; resize: vertical; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; } .two > * { min-width: 0; }
+.err { color: var(--red); font-weight: 600; margin-top: 12px; } .err:empty { display: none; }
+dialog { border: 0; padding: 0; width: min(560px, 100vw); max-width: none; max-height: 100dvh; border-radius: 14px; color: inherit; background: #fff; margin: auto; }
+dialog::backdrop { background: #0E2568B3; }
+dialog form { padding: 18px; } .dh { display: flex; justify-content: space-between; align-items: center; } .dh h2 { font-size: 22px; } .df { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+.pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+.pick > * { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; }
+.pick img { width: 100%; height: 100%; object-fit: cover; }
+.pick .rm { position: absolute; top: 0; right: 0; width: 36px; height: 36px; display: grid; place-items: center; color: #fff; background: #0E2568CC; border-radius: 0 0 0 8px; } .pick .rm svg { width: 18px; height: 18px; }
+.pick label { border: 2px dashed #8FA5DC; color: var(--blue); display: grid; place-content: center; justify-items: center; font-size: 14px; cursor: pointer; text-align: center; }
+.pick label:focus-within { outline: 3px solid #F2A900; }
+.auth { min-height: 100dvh; display: grid; }
+.auth .l { background: var(--blue); color: #fff; padding: 36px 24px; display: flex; flex-direction: column; justify-content: center; } .auth .l h1 { font-size: clamp(32px, 6vw, 56px); } .auth .l p { margin-top: 10px; color: #DCE6FF; max-width: 34em; }
+.auth .r { background: #fff; padding: 28px 24px 48px; display: grid; align-content: center; } .auth form { width: 100%; max-width: 400px; margin: auto; } .auth form .btn { width: 100%; margin-top: 20px; }
+.sw { text-align: center; margin-top: 16px; } .sw button { color: var(--blue); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
+#toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 50; background: var(--deep); color: #fff; padding: 10px 18px; border-radius: 8px; width: max-content; max-width: calc(100vw - 32px); } #toast:empty { display: none; }
+
+/* แบบบันทึกสำหรับพิมพ์ */
+.paper { background: #fff; max-width: 800px; margin: 0 auto; padding: 32px 20px; line-height: 1.6; }
+.paper h1 { font-size: 24px; text-align: center; } .paper h1 + p { text-align: center; }
+.paper table { width: 100%; border-collapse: collapse; margin: 18px 0; } .paper th, .paper td { border: 1px solid #8a94b5; padding: 6px 10px; text-align: left; vertical-align: top; overflow-wrap: anywhere; white-space: pre-line; } .paper th { width: 30%; font-weight: 600; }
+.paper h2 { font-size: 19px; margin: 24px 0 4px; border-top: 3px solid var(--red); padding-top: 10px; break-after: avoid; } .paper h2 + p { break-after: avoid; }
+.ent { margin: 10px 0 16px; break-inside: avoid; } .ent p { white-space: pre-line; overflow-wrap: anywhere; }
+.ent .g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; } .ent .g img { width: 100%; aspect-ratio: 4/3; object-fit: cover; }
+.sig { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; text-align: center; margin-top: 64px; break-inside: avoid; } .sig span { display: block; border-top: 1px dotted var(--ink); padding-top: 4px; }
+
+@media (min-width: 860px) {
+  .bar nav { display: flex; } .tabs { display: none; } main { padding: 0 16px 60px; } #toast { bottom: 28px; }
+  .trip { margin: 20px 0 0; border-radius: 14px 14px 0 0; padding: 36px 32px 30px; }
+  .route { border-radius: 0 0 14px 14px; border: 0; padding: 20px 20px 16px; } .stop { flex-basis: 150px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); gap: 20px; align-items: start; margin-top: 20px; }
+  .info { border: 0; border-radius: 12px; position: sticky; top: 80px; }
+  .post { border: 0; border-radius: 12px; overflow: hidden; margin: 0 0 20px; }
+  .shots .go { display: grid; } .page { padding: 28px 0; } .grid { margin-inline: 0; }
+  .trow { grid-template-columns: 220px 1fr; } .trow > div:last-child { padding: 20px 24px; } .trow h2 { font-size: 22px; }
+  .auth { grid-template-columns: 1.1fr 1fr; } .auth .l { padding: 64px; } .paper { margin: 24px auto; padding: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .pop svg { animation-duration: .01s } }
+@media print {
+  @page { size: A4; margin: 16mm; }
+  .demo, .bar, .tabs, .noprint, #toast { display: none !important; } body { background: #fff; font-size: 14px; } main, .paper { padding: 0; margin: 0; max-width: none; } * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div class="demo" id="demo" hidden>โหมดตัวอย่าง ข้อมูลจะหายเมื่อปิดหน้า</div>
+<div id="bar"></div>
+<main id="view"><div class="load">กำลังโหลด</div></main>
+<div id="tabs"></div>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+/* ───────── ตัวช่วย ───────── */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const PATHS = {
+  route: '<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/>',
+  list: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M3 11h18M7 17v2M17 17v2M9 4v7M15 4v7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-5.5 6.5-5.5s6.5 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2.200.7 3.500 2.500 3.500 5.200"/>',
+  heart: '<path d="M12 20.500S3.500 15.500 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700C20.500 15.500 12 20.500 12 20.500Z"/>',
+  chat: '<path d="M20.500 11.500a8 8 0 0 1-11.700 7.100L4 20l1.400-4.500A8 8 0 1 1 20.500 11.500Z"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/>', edit: '<path d="M4 20l1-4.500L16.500 4 20 7.500 8.500 19 4 20Z"/>',
+  print: '<path d="M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  l: '<path d="M15 5l-7 7 7 7"/>', r: '<path d="M9 5l7 7-7 7"/>', cam: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/>'
+};
+const I = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`;
+const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const thDate = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return y ? `${d} ${MON[m - 1]} ${y + 543}` : ''; };
+function thRange(a, b) {
+  if (!b || a === b) return thDate(a);
+  const [y, m, d] = a.split('-').map(Number), [Y, M] = b.split('-').map(Number);
+  return y === Y && m === M ? `${d}–${thDate(b)}` : `${y === Y ? `${d} ${MON[m - 1]}` : thDate(a)} – ${thDate(b)}`;
+}
+const thTime = s => s.slice(11, 16).replace(':', '.') + ' น.';
+const pad = n => String(n).padStart(2, '0');
+const localNow = (t = new Date()) => `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}T${pad(t.getHours())}:${pad(t.getMinutes())}`;
+function ago(iso) {
+  const m = Math.floor((Date.now() - new Date(iso)) / 6e4);
+  return m < 1 ? 'เมื่อสักครู่' : m < 60 ? `${m} นาทีที่แล้ว` : m < 1440 ? `${Math.floor(m / 60)} ชั่วโมงที่แล้ว` : m < 10080 ? `${Math.floor(m / 1440)} วันที่แล้ว` : thDate(localNow(new Date(iso)));
+}
+const store = {
+  get() { try { return localStorage.getItem('trip-token') || ''; } catch { return ''; } },
+  set(v) { try { v ? localStorage.setItem('trip-token', v) : localStorage.removeItem('trip-token'); } catch {} }
+};
+let toastT;
+function toast(m) { $('#toast').textContent = m; clearTimeout(toastT); toastT = setTimeout(() => $('#toast').textContent = '', 3500); }
+
+/* ───────── ติดต่อหลังบ้าน ───────── */
+const DEMO = !API_URL;
+let token = DEMO ? 'demo' : store.get();
+async function api(action, body = {}) {
+  if (DEMO) return demoApi(action, body);
+  let out;
+  try {
+    // text/plain ทำให้เบราว์เซอร์ไม่ต้องส่ง preflight ซึ่ง Apps Script ไม่รองรับ
+    const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, action, token }) });
+    out = await res.json();
+  } catch { throw new Error('เชื่อมต่อไม่ได้ ตรวจสัญญาณอินเทอร์เน็ตแล้วลองอีกครั้ง'); }
+  if (out.ok) return out.data;
+  if (out.code === 'AUTH') { signOut(); }
+  throw new Error(out.error);
+}
+
+/* ───────── รูปภาพ ───────── */
+const src = (id, w = 1000) => DEMO ? id : `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w}`;
+const img = (id, w, alt = '') => id ? `<img src="${esc(src(id, w))}" data-pid="${esc(id)}" alt="${esc(alt)}" loading="lazy" referrerpolicy="no-referrer">` : '';
+const viaApi = new Map();
+// เปิดจาก Drive ตรง ๆ ไม่ได้ (เช่น โดเมนโรงเรียนห้ามแชร์) ให้ขอรูปผ่านหลังบ้านแทน
+document.addEventListener('error', e => {
+  const el = e.target, id = el.dataset?.pid;
+  if (el.tagName !== 'IMG' || !id || DEMO || el.dataset.tried) return;
+  el.dataset.tried = 1;
+  if (!viaApi.has(id)) viaApi.set(id, api('image', { id }).catch(err => { viaApi.delete(id); throw err; }));
+  viaApi.get(id).then(d => el.src = d).catch(() => { el.alt = 'เปิดรูปไม่ได้'; });
+}, true);
+
+/** ย่อรูปในเครื่องก่อนส่ง: อัปเร็วขึ้น และข้อมูลพิกัด GPS ในไฟล์จะหายไปด้วย */
+async function shrink(file, max = 1600) {
+  const url = URL.createObjectURL(file), im = new Image();
+  try { im.src = url; await im.decode(); }
+  catch { throw new Error(`เปิดไฟล์ ${file.name} ไม่ได้ ใช้รูป JPG หรือ PNG`); }
+  finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .84);
+}
+const COLORS = ['#16389C', '#B3182F', '#0B6E6E', '#7A4B00', '#5B2A86', '#2E6B1F'];
+function avatar(u, cls = '') {
+  const c = COLORS[[...u.username].reduce((a, x) => a + x.charCodeAt(0), 0) % COLORS.length];
+  const ch = (u.name.replace(/^(นาย|นางสาว|นาง|ครู|ด\.ช\.|ด\.ญ\.)\s*/, '').match(/[ก-ฮA-Za-z0-9]/) || ['?'])[0];
+  return `<span class="av ${cls}" style="background:${c}" aria-hidden="true">${u.avatar ? img(u.avatar, 200) : esc(ch)}</span>`;
+}
+
+/* ───────── สถานะและเส้นทางหน้า ───────── */
+let me = null, trips = [], cur = null, nav = 0;   // cur = { trip, place, stops, posts, more }
+const staff = () => me && me.role !== 'student';
+const ROLE = { student: 'นักเรียน', teacher: 'ครู', admin: 'ผู้ดูแล' };
+const go = h => { if (location.hash === h) route(); else location.hash = h; };
+
+function enter(d) { me = d.me; trips = d.trips; if (d.token) { token = d.token; if (!DEMO) store.set(token); } route(); }
+function signOut() { token = ''; me = null; cur = null; store.set(''); if ($('#dlg').open) $('#dlg').close(); shell(); authView('login'); }
+
+function shell(page = '') {
+  if (!me) { $('#bar').innerHTML = $('#tabs').innerHTML = ''; return; }
+  const links = [['#/', 'route', 'เส้นทาง', 'trip'], ['#/trips', 'list', 'ทริปทั้งหมด', 'trips']];
+  const mine = '#/u/' + me.username, a = ([h, i, t, p]) => `<a href="${h}" ${p === page ? 'aria-current="page"' : ''}>${I(i)}${t}</a>`;
+  const canPost = trips.some(t => t.status === 'open');
+  $('#bar').innerHTML = `<div class="bar"><div><a class="brand" href="#/">บันทึกทัศนศึกษา<small>${esc(SCHOOL)}</small></a>
+    <nav aria-label="เมนูหลัก">${links.map(a).join('')}${me.role === 'admin' ? a(['#/members', 'users', 'สมาชิก', 'members']) : ''}${a([mine, 'user', 'โปรไฟล์', 'me'])}</nav>
+    ${canPost ? `<button class="btn ${me.role === 'admin' ? '' : 'wide'}" data-act="compose">${I('cam')}ลงรูป</button>` : ''}</div></div>`;
+  $('#tabs').innerHTML = `<nav class="tabs" aria-label="เมนูหลัก">${links.map(a).join('')}
+    ${me.role === 'admin' ? a(['#/members', 'users', 'สมาชิก', 'members']) : `<button class="add" data-act="compose" ${canPost ? '' : 'disabled'}>${I('plus')}ลงรูป</button>`}
+    ${a([mine, 'user', 'โปรไฟล์', 'me'])}</nav>`;
+}
+
+async function route() {
+  if (!me) return authView('login');
+  const n = ++nav, [, page = '', arg = ''] = location.hash.split('/').map(decodeURIComponent);
+  const load = () => { $('#view').innerHTML = '<div class="load">กำลังโหลด</div>'; window.scrollTo(0, 0); };
+  try {
+    const fresh = async () => { const d = await api('start'); me = d.me; trips = d.trips; }; // ดึงทริปที่คนอื่นเพิ่งสร้างหรือแก้
+    if (page === 'trips') { shell('trips'); load(); await fresh(); if (n === nav) { shell('trips'); tripsView(); } return; }
+    if (arg && page !== 'u' && !trips.some(t => t.id === arg)) { await fresh(); if (n !== nav) return; }
+    if (page === 'u') {
+      shell(arg === me.username ? 'me' : ''); load();
+      const d = await api('profile', { username: arg }); if (n === nav) profileView(d); return;
+    }
+    if (page === 'members' && me.role === 'admin') { shell('members'); load(); const d = await api('users'); if (n === nav) membersView(d); return; }
+    const trip = page === 'trip' || page === 'report' ? trips.find(t => t.id === arg) : trips.find(t => t.status === 'open') || trips[0];
+    shell(page === 'report' ? '' : 'trip');
+    if (!trip) return noTrip(!!arg);
+    load();
+    const d = await api('feed', { tripId: trip.id, limit: page === 'report' ? 500 : 10 });
+    if (n !== nav) return;
+    d.stops = mergeStops(trip, d.stops);
+    if (page === 'report') return reportView(trip, d);
+    cur = { trip, place: '', ...d }; tripView();
+  } catch (e) { if (n === nav && me) $('#view').innerHTML = `<div class="empty"><h2>โหลดหน้านี้ไม่สำเร็จ</h2><p>${esc(e.message)}</p><button class="btn" data-act="reload">ลองอีกครั้ง</button></div>`; }
+}
+
+/* ───────── หน้าเข้าสู่ระบบ ───────── */
+function authView(mode) {
+  shell();
+  const reg = mode === 'register';
+  $('#view').style.cssText = 'max-width:none;padding:0';
+  $('#view').innerHTML = `<div class="auth"><div class="l"><h1>บันทึกทัศนศึกษา</h1><p>${esc(SCHOOL)}<br>ลงรูปและเล่าเรื่องของแต่ละจุดที่แวะ ให้เพื่อนและครูได้อ่าน</p></div>
+  <div class="r"><form data-form="${mode}"><h2>${reg ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ'}</h2>
+    ${reg ? `<label class="f">รหัสเข้าร่วม <small>ขอได้จากครู</small><input name="code" required autocomplete="off" autocapitalize="characters"></label>
+    <label class="f">ชื่อที่แสดง<input name="name" required maxlength="60" autocomplete="name"></label>
+    <label class="f">ชั้นหรือตำแหน่ง<input name="klass" maxlength="40" placeholder="เช่น ม.5/1"></label>` : ''}
+    <label class="f">ชื่อผู้ใช้ ${reg ? '<small>a-z, 0-9, จุด, ขีดล่าง</small>' : ''}<input name="username" required minlength="3" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+    <label class="f">รหัสผ่าน ${reg ? '<small>อย่างน้อย 8 ตัว</small>' : ''}<input name="password" type="password" required ${reg ? 'minlength="8"' : ''} autocomplete="${reg ? 'new' : 'current'}-password"></label>
+    <p class="err" role="alert"></p><button class="btn">${reg ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ'}</button>
+    <p class="sw">${reg ? 'มีบัญชีแล้ว' : 'ยังไม่มีบัญชี'} <button type="button" data-act="auth" data-v="${reg ? 'login' : 'register'}">${reg ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก'}</button></p>
+    ${reg ? '' : '<p class="small soft" style="text-align:center">ลืมรหัสผ่าน ให้แจ้งผู้ดูแลระบบตั้งรหัสใหม่</p>'}
+    ${DEMO ? '<p class="small soft" style="text-align:center">โหมดตัวอย่าง: กรอกอะไรก็เข้าได้</p>' : ''}</form></div></div>`;
+}
+
+/* ───────── หน้าทริป ───────── */
+const planOf = t => (t?.stops || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+/** เรียงตามแผนของครูก่อน จุดที่มีคนเพิ่มเองจะแทรกตามเวลาที่ไปถึง */
+function mergeStops(t, posted) {
+  const plan = planOf(t), by = new Map(posted.map(s => [s.place, s]));
+  const out = plan.map(p => by.get(p) || { place: p, first: '', posts: 0, photo: '' });
+  posted.filter(s => !plan.includes(s.place)).forEach(s => {
+    const i = out.findIndex(o => o.first && o.first > s.first); i < 0 ? out.push(s) : out.splice(i, 0, s);
+  });
+  return out;
+}
+function noTrip(missing) {
+  $('#view').innerHTML = `<div class="empty"><h2>${missing ? 'ไม่พบทริปนี้' : 'ยังไม่มีทริป'}</h2><p>${staff() ? 'สร้างทริปก่อน แล้วนักเรียนจะเริ่มลงรูปได้' : 'เมื่อครูสร้างทริปแล้ว เส้นทางจะขึ้นที่นี่'}</p>${staff() ? '<button class="btn" data-act="trip-new">สร้างทริป</button>' : ''}</div>`;
+}
+function tripView() {
+  const t = cur.trip, wide = matchMedia('(min-width:860px)').matches;
+  const rows = [['วัตถุประสงค์', t.goal], ['ครูผู้ควบคุม', t.teacher], ['ระดับชั้น', t.levels], ['จำนวนนักเรียน', +t.students ? t.students + ' คน' : '']].filter(r => r[1]);
+  $('#view').innerHTML = `<section class="trip"><h1>${esc(t.title)}</h1><p>${esc(t.place)}<br>${thRange(t.startDate, t.endDate)}${t.status === 'closed' ? ' (ปิดรับโพสต์แล้ว)' : ''}</p></section>
+  <div class="route" id="route" role="group" aria-label="จุดแวะในเส้นทาง"></div>
+  <div class="cols"><details class="info" ${wide ? 'open' : ''}><summary>รายละเอียดทริป</summary>
+    <dl>${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}<dt>บันทึกแล้ว</dt><dd>${t.posts} โพสต์ ${t.photos} รูป</dd></dl>
+    <div class="acts"><a class="btn plain" href="#/report/${esc(t.id)}">${I('print')}แบบบันทึก</a>${staff() ? `<button class="btn plain" data-act="trip-edit" data-id="${esc(t.id)}">${I('edit')}แก้ไขทริป</button>` : ''}</div></details>
+  <div id="feed"></div></div>`;
+  drawRoute(); drawFeed();
+}
+function drawRoute() {
+  const el = $('#route'), x = el.scrollLeft;
+  el.hidden = !cur.stops.length;
+  el.innerHTML = `<button class="stop" data-act="stop" data-v="" aria-pressed="${!cur.place}"><span class="pic">${I('route')}</span><b>ทุกจุด</b></button>` + cur.stops.map((s, i) =>
+    `<button class="stop ${s.posts ? '' : 'todo'}" data-act="stop" data-v="${esc(s.place)}" aria-pressed="${cur.place === s.place}"><span class="pic">${s.photo ? img(s.photo, 200) : I('cam')}</span><span class="no"><span class="sr">จุดที่ </span>${i + 1}</span><b>${esc(s.place)}</b><span>${s.posts ? thTime(s.first) : 'ยังไม่มีรูป'}</span></button>`).join('');
+  el.scrollLeft = x;
+}
+function drawFeed() {
+  $('#feed').innerHTML = cur.posts.length ? cur.posts.map(postHtml).join('') + (cur.more ? '<button class="btn plain more" data-act="more">ดูโพสต์เพิ่ม</button>' : '')
+    : `<div class="empty"><h2>${cur.place ? 'ยังไม่มีรูปที่จุดนี้' : 'ยังไม่มีรูปในทริปนี้'}</h2><p>${cur.place ? esc(cur.place) : 'รูปที่ลงจะขึ้นตามจุดแวะบนเส้นทาง'}</p>${cur.trip.status === 'open' ? '<button class="btn" data-act="compose">ลงรูปแรก</button>' : ''}</div>`;
+}
+const userLink = u => u.username ? `<a class="who" href="#/u/${esc(u.username)}">${esc(u.username)}</a>` : `<span class="who">${esc(u.name)}</span>`;
+function postHtml(p) {
+  const n = p.photos.length;
+  return `<article class="post" id="p-${esc(p.id)}" data-id="${esc(p.id)}">
+  <header>${avatar(p.author)}<div>${userLink(p.author)} <span class="small soft">${esc(p.author.name)} ${esc(p.author.klass)}</span><span class="where">${esc(p.place)}, ${thTime(p.visitedAt)}</span></div>
+    ${p.canEdit ? `<button class="ico" data-act="post-edit" aria-label="แก้ไขโพสต์">${I('edit')}</button>` : ''}${p.canDelete ? `<button class="ico" data-act="post-del" aria-label="ลบโพสต์">${I('trash')}</button>` : ''}</header>
+  <div class="shots"><div class="rail" ${n > 1 ? 'tabindex="0" role="group" aria-label="รูปในโพสต์ เลื่อนซ้ายขวา"' : ''}>${p.photos.map((x, i) => img(x, 1000, `รูปที่ ${i + 1} จาก ${p.place}`)).join('')}</div>
+    ${n > 1 ? `<span class="n">1/${n}</span><button class="ico go l" data-act="slide" data-v="-1" aria-label="รูปก่อนหน้า">${I('l')}</button><button class="ico go r" data-act="slide" data-v="1" aria-label="รูปถัดไป">${I('r')}</button>` : ''}</div>
+  <div class="react"><button data-act="like" aria-pressed="${p.liked}" aria-label="ถูกใจ">${I('heart')}<span>${p.likes || ''}</span></button>
+    <button data-act="focus" aria-label="แสดงความคิดเห็น">${I('chat')}<span>${p.commentCount || ''}</span></button></div>
+  ${p.caption ? `<p class="say">${esc(p.caption)}</p>` : ''}
+  ${p.learned ? `<div class="learn"><b>ได้เรียนรู้</b>${esc(p.learned)}</div>` : ''}
+  <p class="say small soft">${ago(p.createdAt)}${p.edited ? ' (แก้ไขแล้ว)' : ''}</p>
+  <div class="cms">${p.commentCount > p.comments.length ? `<button class="all" data-act="all">ดูความคิดเห็นทั้งหมด ${p.commentCount} รายการ</button>` : ''}
+    ${p.comments.map(c => `<div class="c"><p>${userLink(c.author)} ${esc(c.text)} <span class="small soft">${ago(c.createdAt)}</span></p>${c.canDelete ? `<button class="x" data-act="c-del" data-c="${esc(c.id)}" aria-label="ลบความคิดเห็น">${I('x')}</button>` : ''}</div>`).join('')}</div>
+  <form class="write" data-form="comment">${avatar(me, 's')}<input name="text" maxlength="500" required placeholder="แสดงความคิดเห็น" aria-label="แสดงความคิดเห็น" autocomplete="off"><button>ส่ง</button></form></article>`;
+}
+function redraw(p) {
+  const el = document.getElementById('p-' + p.id); if (!el) return;
+  const x = $('.rail', el).scrollLeft, draft = $('.write input', el).value;
+  el.outerHTML = postHtml(p);
+  const e2 = document.getElementById('p-' + p.id); $('.rail', e2).scrollLeft = x; $('.write input', e2).value = draft;
+}
+async function refreshTrip(place = cur.place) {
+  const t = cur.trip, d = await api('feed', { tripId: t.id, place, limit: 10 });
+  if (!cur || cur.trip !== t) return;
+  if (place && !d.posts.length && !planOf(t).includes(place)) return refreshTrip('');
+  d.stops = mergeStops(t, d.stops);
+  Object.assign(cur, d, { place }); if ($('#feed')) { drawRoute(); drawFeed(); }
+}
+
+/* ───────── รายการทริป โปรไฟล์ สมาชิก แบบบันทึก ───────── */
+function tripsView() {
+  if (!trips.length) return noTrip();
+  $('#view').innerHTML = `<div class="page"><div class="top"><h1>ทริปทั้งหมด</h1>${staff() ? `<button class="btn" data-act="trip-new">${I('plus')}สร้างทริป</button>` : ''}</div>
+  ${trips.map(t => `<a class="trow" href="#/trip/${esc(t.id)}"><div class="cv">${t.cover ? img(t.cover, 500) : I('list')}</div><div><h2>${esc(t.title)}</h2><p>${esc(t.place)}</p><p class="soft">${thRange(t.startDate, t.endDate)}</p><p class="small soft">${t.posts} โพสต์ ${t.photos} รูป ${t.status === 'closed' ? '<span class="tag">ปิดรับโพสต์แล้ว</span>' : ''}</p></div></a>`).join('')}</div>`;
+}
+function profileView({ user: u, posts }) {
+  const own = u.username === me.username;
+  $('#view').innerHTML = `<div class="page"><div class="ph">${avatar(u, 'l')}<div><h1>${esc(u.username)}</h1><p>${esc(u.name)} ${esc(u.klass)}</p><p class="soft">${ROLE[u.role]}, ${posts.length} โพสต์</p></div></div>
+  ${u.bio ? `<p style="margin-top:12px;overflow-wrap:anywhere">${esc(u.bio)}</p>` : ''}
+  ${own ? `<div class="acts" style="margin-top:16px"><button class="btn plain" data-act="me-edit">แก้ไขโปรไฟล์</button><button class="btn plain" data-act="pw">เปลี่ยนรหัสผ่าน</button><button class="btn plain" data-act="out">ออกจากระบบ</button></div>` : ''}
+  ${posts.length ? `<div class="grid">${posts.map(p => `<button data-act="open" data-trip="${esc(p.tripId)}" data-post="${esc(p.id)}" aria-label="โพสต์ที่ ${esc(p.place)}">${img(p.photo, 400)}${p.count > 1 ? `<span>${p.count}</span>` : ''}</button>`).join('')}</div>` : `<div class="empty"><h2>ยังไม่มีโพสต์</h2><p>${own ? 'รูปที่ลงจะรวมอยู่ที่นี่' : ''}</p></div>`}</div>`;
+}
+function membersView(d) {
+  $('#view').innerHTML = `<div class="page"><div class="top"><h1>สมาชิก ${d.users.length} คน</h1></div>
+  <div class="codes"><div><span class="small soft">รหัสเข้าร่วมของนักเรียน</span><b>${esc(d.codes.student)}</b></div><div><span class="small soft">รหัสเข้าร่วมของครู</span><b>${esc(d.codes.teacher)}</b></div><button class="btn plain" data-act="codes">เปลี่ยนรหัสทั้งสองชุด</button></div>
+  ${d.users.map(u => `<div class="mem" data-id="${esc(u.id)}">${avatar(u)}<div>${userLink(u)} ${u.status !== 'active' ? '<span class="tag">ระงับอยู่</span>' : ''}<br><span class="small soft">${esc(u.name)} ${esc(u.klass)}</span></div>
+    ${u.username === me.username ? '<span class="soft">บัญชีของคุณ</span>' : `<select data-role aria-label="สิทธิ์ของ ${esc(u.username)}">${Object.keys(ROLE).map(r => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${ROLE[r]}</option>`).join('')}</select>
+    <button class="btn plain" data-act="u-pw" data-n="${esc(u.username)}">ตั้งรหัสใหม่</button><button class="btn plain" data-act="u-st" data-v="${u.status === 'active' ? 'suspended' : 'active'}">${u.status === 'active' ? 'ระงับ' : 'เปิดใช้งาน'}</button>`}</div>`).join('')}</div>`;
+}
+function reportView(t, d) {
+  const people = new Set(d.posts.map(p => p.author.username)).size, posts = [...d.posts].sort((a, b) => a.visitedAt < b.visitedAt ? -1 : 1);
+  const row = (a, b) => `<tr><th scope="row">${a}</th><td>${esc(b) || '-'}</td></tr>`;
+  $('#view').innerHTML = `<div class="paper"><div class="top noprint"><a class="btn plain" href="#/trip/${esc(t.id)}">กลับไปที่ทริป</a><button class="btn" data-act="print">${I('print')}พิมพ์หรือบันทึก PDF</button></div>
+  ${d.more ? '<p class="noprint err">แสดง 500 โพสต์ล่าสุด</p>' : ''}
+  <h1>แบบบันทึกการเดินทางไปทัศนศึกษา</h1><p>${esc(SCHOOL)}</p>
+  <table>${row('ชื่อทริป', t.title)}${row('จุดหมาย', t.place)}${row('วันที่เดินทาง', thRange(t.startDate, t.endDate))}${row('ระดับชั้น', t.levels)}${row('จำนวนนักเรียน', +t.students ? t.students + ' คน' : '')}${row('ครูผู้ควบคุม', t.teacher)}${row('วัตถุประสงค์', t.goal)}${row('สรุปการบันทึก', `${d.stops.length} จุดแวะ ${posts.length} โพสต์ จากผู้บันทึก ${people} คน`)}</table>
+  ${d.stops.map((s, i) => `<h2>จุดที่ ${i + 1} ${esc(s.place)}</h2><p class="soft">${s.posts ? `${thDate(s.first)} เวลา ${thTime(s.first)}` : 'ยังไม่มีบันทึก'}</p>${posts.filter(p => p.place === s.place).map(p => `<div class="ent"><p><b>${esc(p.author.name)} ${esc(p.author.klass)}</b>${p.caption ? '\n' + esc(p.caption) : ''}</p>${p.learned ? `<p><b>ได้เรียนรู้:</b> ${esc(p.learned)}</p>` : ''}<div class="g">${p.photos.slice(0, 3).map(x => img(x, 600, 'รูปจาก ' + p.place).replace('loading="lazy"', '')).join('')}</div></div>`).join('')}`).join('')}
+  <div class="sig"><p><span>ลงชื่อครูผู้ควบคุม</span></p><p><span>ลงชื่อผู้อำนวยการโรงเรียน</span></p></div></div>`;
+}
+
+/* ───────── หน้าต่างฟอร์ม ───────── */
+function dialog(form, title, body, ok, extra = '') {
+  const d = $('#dlg');
+  d.innerHTML = `<form data-form="${form}"><div class="dh"><h2 id="dt">${title}</h2><button type="button" class="ico" data-act="close" aria-label="ปิด">${I('x')}</button></div>${body}<p class="err" role="alert"></p><div class="df">${extra}<button type="button" class="btn plain" data-act="close">ยกเลิก</button>${ok ? `<button class="btn ${form === 'ask' ? 'danger' : ''}">${ok}</button>` : ''}</div></form>`;
+  if (!d.open) d.showModal();
+}
+let answer = null;
+function ask(title, text, ok) { dialog('ask', title, `<p style="margin-top:8px">${esc(text)}</p>`, ok); return new Promise(r => answer = r); }
+$('#dlg').addEventListener('close', () => { answer?.(false); answer = null; draft = null; });
+$('#dlg').addEventListener('cancel', e => { if (busy) e.preventDefault(); });
+
+let draft = null, busy = false; // draft = { post?, files: [{data, ref}] }
+function compose(post) {
+  const open = trips.filter(t => t.status === 'open');
+  const sel = (cur && open.find(t => t.id === cur.trip.id)) || open[0];
+  if (!post && !sel) return toast('ยังไม่มีทริปที่เปิดรับโพสต์');
+  const v = post || { place: cur?.trip === sel ? cur.place : '', visitedAt: localNow(), caption: '', learned: '' };
+  dialog('post', post ? 'แก้ไขโพสต์' : 'ลงรูป', `
+    ${post ? '' : `<div class="pick" id="pick"></div>${open.length > 1 ? `<label class="f">ทริป<select name="tripId">${open.map(t => `<option value="${esc(t.id)}" ${t === sel ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select></label>` : `<input type="hidden" name="tripId" value="${esc(sel.id)}">`}`}
+    <div id="pf">${placeField(post ? cur.trip : sel, v.place)}</div>
+    <label class="f">ไปถึงเมื่อ<input name="visitedAt" type="datetime-local" required value="${esc(v.visitedAt)}"></label>
+    <label class="f">บันทึก<textarea name="caption" maxlength="2000" placeholder="เล่าว่าเกิดอะไรขึ้นที่จุดนี้">${esc(v.caption)}</textarea></label>
+    <label class="f">ได้เรียนรู้อะไร <small>ไม่บังคับ</small><textarea name="learned" maxlength="1000">${esc(v.learned)}</textarea></label>`, post ? 'บันทึกการแก้ไข' : 'โพสต์');
+  draft = { post, files: [] }; if (!post) drawPick();
+}
+function placeField(t, val) {
+  const list = cur?.trip === t ? cur.stops.map(s => s.place) : planOf(t), other = val && !list.includes(val);
+  const box = `<input name="place" maxlength="80" value="${esc(other ? val : '')}" autocomplete="off" placeholder="พิมพ์ชื่อสถานที่" aria-label="ชื่อสถานที่" ${list.length && !other ? 'hidden' : 'required'}>`;
+  return `<label class="f">จุดแวะ${list.length ? `<select name="stop" data-stop required><option value="">เลือกจุดแวะ</option>${list.map((s, i) => `<option value="${esc(s)}" ${s === val ? 'selected' : ''}>${i + 1}. ${esc(s)}</option>`).join('')}<option value="+" ${other ? 'selected' : ''}>จุดอื่น พิมพ์เอง</option></select>` : ''}${box}</label>`;
+}
+function drawPick() {
+  $('#pick').innerHTML = draft.files.map((f, i) => `<div><img src="${f.data}" alt="รูปที่ ${i + 1}"><button type="button" class="rm" data-act="unpick" data-v="${i}" aria-label="เอารูปที่ ${i + 1} ออก">${I('x')}</button></div>`).join('') +
+    (draft.files.length < 10 ? `<label>${I('cam')}เลือกรูป<input class="sr" type="file" accept="image/*" multiple data-pick></label>` : '');
+}
+const ta = (n, l, v, max, hint = '') => `<label class="f">${l} ${hint && `<small>${hint}</small>`}<textarea name="${n}" maxlength="${max}">${esc(v)}</textarea></label>`;
+const inp = (n, l, v, at = '', hint = '') => `<label class="f">${l} ${hint && `<small>${hint}</small>`}<input name="${n}" value="${esc(v)}" ${at}></label>`;
+function tripForm(t) {
+  const d = localNow().slice(0, 10), v = t || { startDate: d, endDate: d, status: 'open', stops: DEFAULT_STOPS.join('\n') };
+  dialog('trip', t ? 'แก้ไขทริป' : 'สร้างทริป', `<input type="hidden" name="id" value="${esc(t?.id)}">
+    ${inp('title', 'ชื่อทริป', v.title, 'required maxlength="120"')}${inp('place', 'จุดหมาย', v.place, 'required maxlength="120"')}
+    <div class="two">${inp('startDate', 'วันไป', v.startDate, 'type="date" required')}${inp('endDate', 'วันกลับ', v.endDate, 'type="date" required')}${inp('levels', 'ระดับชั้น', v.levels, 'maxlength="80"')}${inp('students', 'จำนวนนักเรียน', +v.students || '', 'type="number" min="0" max="9999" inputmode="numeric"')}</div>
+    ${ta('stops', 'จุดแวะ', v.stops, 2500, 'บรรทัดละ 1 จุด เรียงตามลำดับเดินทาง')}
+    ${inp('teacher', 'ครูผู้ควบคุม', v.teacher, 'maxlength="200"')}${ta('goal', 'วัตถุประสงค์', v.goal, 1000)}
+    <label class="f">สถานะ<select name="status"><option value="open">เปิดรับโพสต์</option><option value="closed" ${v.status === 'closed' ? 'selected' : ''}>ปิดรับโพสต์</option></select></label>`,
+    t ? 'บันทึกทริป' : 'สร้างทริป', t && !t.posts ? `<button type="button" class="btn plain" data-act="trip-del" data-id="${esc(t.id)}" style="margin-right:auto">ลบทริป</button>` : '');
+}
+
+/* ───────── การกระทำ ───────── */
+const postOf = el => cur?.posts.find(p => p.id === el.closest('.post')?.dataset.id);
+async function like(p, on) {
+  if (!p || p.busy || p.liked === on) return;
+  p.busy = true; p.liked = on; p.likes += on ? 1 : -1; paintLike(p);
+  try { Object.assign(p, await api('like', { postId: p.id, on })); } catch (e) { p.liked = !on; p.likes += on ? -1 : 1; toast(e.message); }
+  p.busy = false; paintLike(p);
+}
+function paintLike(p) { const b = document.querySelector(`#p-${p.id} [data-act="like"]`); if (b) { b.setAttribute('aria-pressed', p.liked); $('span', b).textContent = p.likes || ''; } }
+
+const ACT = {
+  reload: () => location.reload(), auth: el => authView(el.dataset.v), close: () => { if (!busy) $('#dlg').close(); },
+  out: signOut, print: () => window.print(), compose: () => compose(),
+  stop: async el => { const v = el.dataset.v; if (v === cur.place) return; cur.place = v; drawRoute(); await refreshTrip(v); },
+  more: async el => {
+    el.disabled = true; const c = cur, d = await api('feed', { tripId: c.trip.id, place: c.place, after: c.posts.at(-1).id }).finally(() => el.disabled = false);
+    if (c === cur) { c.posts.push(...d.posts); c.more = d.more; el.insertAdjacentHTML('beforebegin', d.posts.map(postHtml).join('')); if (!d.more) el.remove(); }
+  },
+  like: el => { const p = postOf(el); like(p, !p.liked); },
+  focus: el => $('.write input', el.closest('.post')).focus(),
+  slide: el => { const r = $('.rail', el.closest('.shots')); r.scrollBy({ left: r.clientWidth * el.dataset.v, behavior: 'smooth' }); },
+  all: async el => { const p = postOf(el); p.comments = await api('comments', { postId: p.id }); p.commentCount = p.comments.length; redraw(p); },
+  'c-del': async el => {
+    const p = postOf(el); if (!await ask('ลบความคิดเห็นนี้', 'ลบแล้วเอากลับคืนไม่ได้', 'ลบความคิดเห็น')) return;
+    await api('deleteComment', { id: el.dataset.c }); p.comments = p.comments.filter(c => c.id !== el.dataset.c); p.commentCount--; redraw(p); toast('ลบความคิดเห็นแล้ว');
+  },
+  'post-edit': el => compose(postOf(el)),
+  'post-del': async el => {
+    const p = postOf(el); if (!await ask('ลบโพสต์นี้', `รูป ${p.photos.length} รูป และความคิดเห็นทั้งหมดของโพสต์จะหายไปจากทริป`, 'ลบโพสต์')) return;
+    await api('deletePost', { id: p.id }); cur.trip.posts--; cur.trip.photos -= p.photos.length; toast('ลบโพสต์แล้ว'); await refreshTrip();
+  },
+  'trip-new': () => tripForm(), 'trip-edit': el => tripForm(trips.find(t => t.id === el.dataset.id)),
+  'trip-del': async el => { const id = el.dataset.id; if (!await ask('ลบทริปนี้', 'ทริปนี้ยังไม่มีโพสต์ ลบแล้วเอากลับคืนไม่ได้', 'ลบทริป')) return; trips = (await api('deleteTrip', { id })).trips; toast('ลบทริปแล้ว'); go('#/trips'); },
+  unpick: el => { if (!busy) { draft.files.splice(+el.dataset.v, 1); drawPick(); } },
+  open: async el => {
+    const id = el.dataset.post; go('#/trip/' + el.dataset.trip);
+    for (let i = 0; i < 60; i++) { // รอหน้าโหลด แล้วเลื่อนดูจนเจอโพสต์
+      await new Promise(r => setTimeout(r, 150));
+      const hit = document.getElementById('p-' + id); if (hit) return hit.scrollIntoView();
+      const m = $('[data-act="more"]'); if (m && !m.disabled) await ACT.more(m);
+    }
+  },
+  'me-edit': () => dialog('me', 'แก้ไขโปรไฟล์', `<label class="f">รูปโปรไฟล์<input type="file" name="pic" accept="image/*"></label>${inp('name', 'ชื่อที่แสดง', me.name, 'required maxlength="60"')}${inp('klass', 'ชั้นหรือตำแหน่ง', me.klass, 'maxlength="40"')}${ta('bio', 'แนะนำตัว', me.bio, 160)}`, 'บันทึกโปรไฟล์'),
+  pw: () => dialog('pw', 'เปลี่ยนรหัสผ่าน', inp('current', 'รหัสผ่านปัจจุบัน', '', 'type="password" required autocomplete="current-password"') + inp('password', 'รหัสผ่านใหม่', '', 'type="password" required minlength="8" autocomplete="new-password"', 'อย่างน้อย 8 ตัว'), 'เปลี่ยนรหัสผ่าน'),
+  codes: async () => { if (await ask('เปลี่ยนรหัสเข้าร่วม', 'รหัสเดิมทั้งสองชุดจะใช้สมัครไม่ได้อีก สมาชิกเดิมไม่กระทบ', 'เปลี่ยนรหัส')) { await api('setCodes'); route(); } },
+  'u-pw': async el => {
+    const id = el.closest('.mem').dataset.id; if (!await ask(`ตั้งรหัสใหม่ให้ ${el.dataset.n}`, 'ระบบจะสุ่มรหัสให้ และรหัสเดิมจะใช้ไม่ได้ทันที', 'ตั้งรหัสใหม่')) return;
+    const r = await api('setUser', { id, resetPassword: true }); dialog('x', 'รหัสผ่านใหม่', `<p style="margin-top:8px">ส่งรหัสนี้ให้ ${esc(el.dataset.n)} รหัสจะแสดงครั้งเดียว</p><div class="codes" style="padding:8px 0;margin:0"><b>${esc(r.password)}</b></div>`, '');
+  },
+  'u-st': async el => { await api('setUser', { id: el.closest('.mem').dataset.id, status: el.dataset.v }); route(); }
+};
+
+const FORM = {
+  login: async f => enter(await api('login', f)), register: async f => enter(await api('register', f)),
+  ask: () => { const r = answer; answer = null; $('#dlg').close(); r?.(true); },
+  comment: async (f, el) => {
+    const p = postOf(el), c = await api('comment', { postId: p.id, text: f.text });
+    p.comments.push(c); p.commentCount++; $('input', el).value = ''; redraw(p); $(`#p-${p.id} .write input`)?.focus({ preventScroll: true });
+  },
+  post: async (f, el) => {
+    if (f.stop && f.stop !== '+') f.place = f.stop; delete f.stop;
+    if (draft.post) { const p = draft.post; Object.assign(p, await api('editPost', { ...f, id: p.id })); await refreshTrip(); $('#dlg').close(); return toast('บันทึกการแก้ไขแล้ว'); }
+    const fs = draft.files, b = $('.df .btn:last-child', el); if (!fs.length) throw new Error('เลือกรูปอย่างน้อย 1 รูป');
+    const ref = fs[0].trip === f.tripId; if (!ref) fs.forEach(x => { x.ref = null; x.trip = f.tripId; });
+    for (let i = 0; i < fs.length; i++) { // รูปที่ส่งสำเร็จแล้วไม่ต้องส่งซ้ำเมื่อกดใหม่
+      b.textContent = `กำลังส่งรูป ${i + 1}/${fs.length}`;
+      if (!fs[i].ref) fs[i].ref = (await api('uploadPhoto', { tripId: f.tripId, data: fs[i].data.split(',')[1] })).ref;
+    }
+    b.textContent = 'กำลังโพสต์';
+    const p = await api('createPost', { ...f, photos: fs.map(x => x.ref) }), t = trips.find(x => x.id === f.tripId);
+    t.posts++; t.photos += p.photos.length; t.cover = p.photos[0]; $('#dlg').close(); toast('โพสต์แล้ว'); go('#/trip/' + t.id);
+  },
+  trip: async f => { f.stops = [...new Set(planOf(f))].join('\n'); const r = await api('saveTrip', f); trips = r.trips; $('#dlg').close(); toast('บันทึกทริปแล้ว'); go('#/trip/' + r.id); },
+  me: async (f, el) => {
+    const file = $('[name=pic]', el).files[0]; delete f.pic;
+    if (file) f.avatar = (await api('uploadPhoto', { avatar: true, data: (await shrink(file, 400)).split(',')[1] })).ref;
+    me = await api('saveProfile', f); $('#dlg').close(); toast('บันทึกโปรไฟล์แล้ว'); route();
+  },
+  pw: async f => { token = (await api('changePassword', f)).token; if (!DEMO) store.set(token); $('#dlg').close(); toast('เปลี่ยนรหัสผ่านแล้ว'); },
+  x: () => $('#dlg').close()
+};
+
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  try { await ACT[el.dataset.act](el); } catch (err) { toast(err.message); }
+});
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const el = e.target, b = $('button:not([type=button])', el), t = b?.textContent, er = $('.err', el); if (busy) return;
+  busy = true; if (b) b.disabled = true; if (er) er.textContent = '';
+  try { await FORM[el.dataset.form](Object.fromEntries(new FormData(el)), el); }
+  catch (err) { if (er?.isConnected) er.textContent = err.message; else toast(err.message); }
+  finally { busy = false; if (b) { b.disabled = false; b.textContent = t; } }
+});
+document.addEventListener('change', async e => {
+  const el = e.target;
+  try {
+    if (el.matches('[data-role]')) { await api('setUser', { id: el.closest('.mem').dataset.id, role: el.value }); toast('เปลี่ยนสิทธิ์แล้ว'); }
+    if (el.matches('[data-stop]')) { const i = $('#pf [name=place]'); i.hidden = el.value !== '+'; i.required = !i.hidden; if (!i.hidden) i.focus(); }
+    if (el.matches('#dlg [name=tripId]')) $('#pf').innerHTML = placeField(trips.find(t => t.id === el.value), '');
+    if (el.matches('[data-pick]')) {
+      const d = draft, room = 10 - d.files.length, all = [...el.files]; if (all.length > room) toast('แนบได้ไม่เกิน 10 รูปต่อโพสต์');
+      for (const f of all.slice(0, room)) { const data = await shrink(f); if (draft !== d) return; d.files.push({ data, ref: null }); drawPick(); }
+    }
+  } catch (err) { toast(err.message); if (el.matches('[data-role]')) route(); }
+});
+document.addEventListener('dblclick', e => {
+  const s = e.target.closest('.shots'); if (!s || e.target.closest('button')) return;
+  like(postOf(s), true); const h = document.createElement('div'); h.className = 'pop'; h.innerHTML = I('heart'); s.append(h); setTimeout(() => h.remove(), 750);
+});
+document.addEventListener('scroll', e => {
+  if (!e.target.classList?.contains('rail')) return;
+  const n = $('.n', e.target.parentNode); if (n) n.textContent = `${Math.round(e.target.scrollLeft / e.target.clientWidth) + 1}/${e.target.children.length}`;
+}, true);
+window.addEventListener('hashchange', route);
+new MutationObserver(() => { if (me) $('#view').style.cssText = ''; }).observe($('#view'), { childList: true });
+
+/* ───────── โหมดตัวอย่าง (ใช้เมื่อ API_URL ว่าง) บุคคลและเหตุการณ์สมมติ ───────── */
+const demoApi = DEMO ? (() => {
+  const svg = (bg, s) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600"><rect width="600" height="600" fill="${bg}"/>${s}</svg>`);
+  const hill = (c, y) => `<path fill="${c}" d="M0 ${y}q150-90 300-20t300-30v400H0z"/>`;
+  const S = {
+    bus: svg('#F9D9A0', `<circle cx="450" cy="150" r="60" fill="#FFF3CF"/>${hill('#8FB57A', 370)}<path fill="#4B5675" d="M0 455h600v145H0z"/><path stroke="#fff" stroke-width="8" stroke-dasharray="50 40" d="M0 535h600"/><rect x="70" y="255" width="450" height="190" rx="26" fill="#16389C"/><path fill="#D3203A" d="M70 375h450v28H70z"/><g fill="#CFE4FF"><rect x="96" y="282" width="78" height="66" rx="8"/><rect x="188" y="282" width="78" height="66" rx="8"/><rect x="280" y="282" width="78" height="66" rx="8"/><rect x="372" y="282" width="126" height="66" rx="8"/></g><g fill="#20263F"><circle cx="170" cy="447" r="38"/><circle cx="420" cy="447" r="38"/></g><g fill="#C9D1E8"><circle cx="170" cy="447" r="15"/><circle cx="420" cy="447" r="15"/></g>`),
+    expo: svg('#BFE3F5', `<circle cx="470" cy="120" r="50" fill="#FFF3C4"/>${hill('#8CBF7C', 300)}<path fill="#E9F6FF" stroke="#6E9CB8" stroke-width="8" d="M150 330a150 150 0 0 1 300 0z"/><path fill="none" stroke="#6E9CB8" stroke-width="6" d="M300 180v150M225 200q-20 60-20 130M375 200q20 60 20 130M170 262h260"/><path fill="#E4577A" d="M0 372q150-60 300-20t300-20v70q-150-20-300 15T0 432z"/><path fill="#F6C431" d="M0 432q150 25 300-15t300-15v70q-150-20-300 15T0 502z"/><path fill="#7C4BA0" d="M0 502q150 25 300-15t300-15v128H0z"/>`),
+    flower: svg('#5E9A5A', `<path stroke="#2F6B3A" stroke-width="16" fill="none" d="M300 330v270M150 250v350M460 230v370"/>${[[300, 260, 1.500, '#E4577A'], [150, 210, 1, '#F6C431'], [460, 180, 1.100, '#fff']].map(([x, y, k, c]) => `<g transform="translate(${x} ${y}) scale(${k})" fill="${c}">${[0, 60, 120, 180, 240, 300].map(a => `<ellipse rx="26" ry="46" cy="-46" transform="rotate(${a})"/>`).join('')}<circle r="26" fill="#A85B13"/></g>`).join('')}`),
+    china: svg('#FBE3C0', `${hill('#A9C59A', 380)}<path fill="#B3182F" d="M120 300h30v200h-30zM450 300h30v200h-30zM235 300h26v200h-26zM339 300h26v200h-26z"/><path fill="#8A1226" d="M105 290h390v28H105z"/><path fill="#1F6B58" d="M50 290q60-14 90-80h320q30 66 90 80-30 12-60 8H110q-30 4-60-8z"/><path fill="#1F6B58" d="M140 175q50-10 80-65h160q30 55 80 65-20 12-50 8H190q-30 4-50-8z"/><path fill="#B3182F" d="M200 180h200v32H200z"/><path fill="#E9A820" d="M130 206h340v10H130zM215 106h170v10H215z"/><g fill="#D3203A"><ellipse cx="195" cy="350" rx="20" ry="25"/><ellipse cx="300" cy="350" rx="20" ry="25"/><ellipse cx="405" cy="350" rx="20" ry="25"/></g><path fill="#D8CBB5" d="M80 500h440v24H80z"/><path fill="#8FB6C9" d="M0 524h600v76H0z"/>`),
+    pot: svg('#3B2A24', `<path fill="#5A4136" d="M0 470h600v130H0z"/><ellipse cx="300" cy="482" rx="150" ry="18" fill="#2A1D18"/><path fill="#EBCB9C" d="M232 110h136l-18 70q130 40 130 150 0 90-110 140H230q-110-50-110-140 0-110 130-150z"/><g fill="none" stroke="#A8321F" stroke-width="13" stroke-linecap="round"><path d="M243 138h114M252 170h96"/><path d="M210 320a26 26 0 1 1 26 26 50 50 0 1 1 50-50 M390 320a26 26 0 1 0-26 26 50 50 0 1 0-50-50"/><path d="M134 330q10 70 70 108M466 330q-10 70-70 108M225 430q75 32 150 0M160 250q50-45 140-45t140 45"/></g>`),
+    lunch: svg('#DCE9C8', `<circle cx="300" cy="310" r="215" fill="#fff"/><circle cx="300" cy="310" r="180" fill="#EDF1FA"/><circle cx="232" cy="285" r="82" fill="#FFFDF4"/><path fill="#B9622E" d="M318 205q96-8 118 72 4 46-60 38-82-22-58-110z"/><circle cx="356" cy="390" r="56" fill="#7FA650"/><g fill="#D3203A"><circle cx="340" cy="376" r="10"/><circle cx="376" cy="398" r="10"/><circle cx="350" cy="412" r="8"/></g>`)
+  };
+  let seq = 100; const id = () => 'd' + ++seq, T0 = Date.now();
+  const U = [
+    { id: 'u1', username: 'kru.tawan', name: 'ครูตะวัน', klass: 'ครูวิทยาศาสตร์', role: 'admin', avatar: '', bio: 'ผู้ดูแลทริปปีนี้', status: 'active' },
+    { id: 'u2', username: 'namkhing_s', name: 'น้ำขิง', klass: 'ม.5/1', role: 'student', avatar: '', bio: 'ชอบถ่ายรูปท้องฟ้า', status: 'active' },
+    { id: 'u3', username: 'phupha.23', name: 'ภูผา', klass: 'ม.5/1', role: 'student', avatar: '', bio: '', status: 'active' },
+    { id: 'u4', username: 'fahsai', name: 'ฟ้าใส', klass: 'ม.5/2', role: 'student', avatar: '', bio: '', status: 'active' }];
+  let codes = { student: 'TRIP25', teacher: 'KRUTEACH25' }, meId = 'u1', files = {};
+  let TR = [{ id: 't1', title: 'ทัศนศึกษาอุดรธานี', place: 'จ.อุดรธานี', startDate: '2026-12-11', endDate: '2026-12-11', stops: DEFAULT_STOPS.join('\n'), teacher: 'ครูตะวัน', levels: 'ม.5', students: '42', goal: 'เรียนรู้พืชพรรณ วัฒนธรรมไทย-จีน และอารยธรรมบ้านเชียงจากสถานที่จริง', status: 'open' }];
+  const [D1, D2, D3, D4] = DEFAULT_STOPS;
+  const P = (pid, u, place, h, photos, caption, learned, m) => ({ id: pid, tripId: 't1', userId: u, place, visitedAt: '2026-12-11T' + h, photos, caption, learned, createdAt: new Date(T0 - m * 6e4).toISOString(), editedAt: '' });
+  let PO = [
+    P('p1', 'u1', D1, '05:30', [S.bus], 'ขึ้นรถครบทุกคน ออกเดินทางตรงเวลา ใครเมารถมานั่งแถวหน้าได้', '', 620),
+    P('p2', 'u2', D2, '09:20', [S.expo, S.flower], 'ดอกไม้เยอะจนเดินไม่ทั่ว ใครมาต้องใส่รองเท้าที่เดินสบาย', 'พืชแต่ละชนิดต้องการแสงกับน้ำไม่เท่ากัน คนจัดสวนจึงแยกโซนปลูก', 390),
+    P('p3', 'u4', D2, '11:40', [S.lunch], 'พักกินข้าวกลางวัน ไก่ทอดหมดก่อนเพื่อน', '', 240),
+    P('p4', 'u3', D3, '13:15', [S.china], 'ศาลาสวยมาก ถ่ายรูปหมู่กันตรงนี้', 'คนไทยเชื้อสายจีนมีส่วนในการค้าขายและเทศกาลของเมืองอุดร', 170),
+    P('p5', 'u2', D4, '14:45', [S.pot, S.bus], 'จุดสุดท้ายก่อนกลับบ้าน ลายบนหม้อดูใกล้ ๆ แล้วละเอียดมาก', 'ลายเขียนสีแดงบนพื้นสีนวลเป็นเอกลักษณ์ของเครื่องปั้นดินเผาบ้านเชียง', 45)];
+  const C = (p, u, text, m) => ({ id: id(), postId: p, userId: u, text, createdAt: new Date(T0 - m * 6e4).toISOString() });
+  let CM = [C('p2', 'u3', 'ถ่ายให้เราด้วยรูปนึงสิ', 380), C('p2', 'u1', 'สังเกตดี จดชื่อพืชไว้ด้วยนะ', 370), C('p2', 'u4', 'เราชอบโซนดอกสีม่วง', 350), C('p5', 'u4', 'รูปนี้สวยมาก ขอไปใส่ในรายงานนะ', 30), C('p5', 'u1', 'ใช้รูปนี้ปิดท้ายรายงานได้เลย', 12), C('p4', 'u2', 'ส่งรูปหมู่มาด้วย', 150)];
+  let LK = ['p5:u1', 'p5:u3', 'p5:u4', 'p2:u3', 'p2:u4', 'p4:u2', 'p1:u2', 'p1:u3'];
+  const pub = u => ({ ...u }), by = x => pub(U.find(u => u.id === x)), boss = () => by(meId).role !== 'student';
+  const vc = c => ({ id: c.id, author: by(c.userId), text: c.text, createdAt: c.createdAt, canDelete: c.userId === meId || boss() });
+  const vp = p => { const cs = CM.filter(c => c.postId === p.id), l = LK.filter(x => x.startsWith(p.id + ':')); return { ...p, photos: [...p.photos], author: by(p.userId), edited: !!p.editedAt, likes: l.length, liked: l.includes(p.id + ':' + meId), commentCount: cs.length, comments: cs.slice(-2).map(vc), canEdit: p.userId === meId, canDelete: p.userId === meId || boss() }; };
+  const ts = () => TR.map(t => { const ps = PO.filter(p => p.tripId === t.id); return { ...t, posts: ps.length, photos: ps.reduce((a, p) => a + p.photos.length, 0), cover: ps.at(-1)?.photos[0] || '' }; }).sort((a, b) => a.startDate < b.startDate ? 1 : -1);
+  const H = {
+    start: () => ({ me: by(meId), trips: ts() }), login: () => (meId = 'u1', { ...H.start(), token: 'demo' }),
+    register: r => { const u = { id: id(), username: r.username.toLowerCase(), name: r.name, klass: r.klass, role: 'student', avatar: '', bio: '', status: 'active' }; if (U.some(x => x.username === u.username)) throw new Error('ชื่อผู้ใช้นี้มีคนใช้แล้ว ลองชื่ออื่น'); U.push(u); meId = u.id; return { ...H.start(), token: 'demo' }; },
+    feed: r => {
+      let ps = PO.filter(p => p.tripId === r.tripId), st = {};
+      ps.forEach(p => { const s = st[p.place] ||= { place: p.place, first: p.visitedAt, posts: 0, photo: p.photos[0] }; s.posts++; if (p.visitedAt < s.first) s.first = p.visitedAt; });
+      ps = ps.filter(p => !r.place || p.place === r.place).reverse(); const a = r.after ? ps.findIndex(p => p.id === r.after) + 1 : 0, n = r.limit || 10;
+      return { stops: Object.values(st).sort((x, y) => x.first < y.first ? -1 : 1), posts: ps.slice(a, a + n).map(vp), more: ps.length > a + n };
+    },
+    comments: r => CM.filter(c => c.postId === r.postId).map(vc),
+    profile: r => { const u = U.find(x => x.username === r.username); if (!u) throw new Error('ไม่พบผู้ใช้นี้'); return { user: pub(u), posts: PO.filter(p => p.userId === u.id).reverse().map(p => ({ id: p.id, tripId: p.tripId, photo: p.photos[0], count: p.photos.length, place: p.place })) }; },
+    saveTrip: r => { if (r.endDate < r.startDate) throw new Error('วันกลับต้องไม่มาก่อนวันไป'); if (r.id) Object.assign(TR.find(t => t.id === r.id), r); else TR.push(r = { ...r, id: id() }); return { id: r.id, trips: ts() }; },
+    deleteTrip: r => { TR = TR.filter(t => t.id !== r.id); return { trips: ts() }; },
+    uploadPhoto: r => { const k = id(); files[k] = 'data:image/jpeg;base64,' + r.data; return { ref: k }; },
+    createPost: r => { const p = { id: id(), tripId: r.tripId, userId: meId, place: r.place.trim(), visitedAt: r.visitedAt, caption: r.caption, learned: r.learned, photos: r.photos.map(k => files[k]), createdAt: new Date().toISOString(), editedAt: '' }; PO.push(p); return vp(p); },
+    editPost: r => { const p = PO.find(x => x.id === r.id); Object.assign(p, { place: r.place.trim(), visitedAt: r.visitedAt, caption: r.caption, learned: r.learned, editedAt: '1' }); return vp(p); },
+    deletePost: r => { PO = PO.filter(p => p.id !== r.id); return {}; },
+    like: r => { const k = r.postId + ':' + meId; LK = LK.filter(x => x !== k); if (r.on) LK.push(k); return { likes: LK.filter(x => x.startsWith(r.postId + ':')).length, liked: r.on }; },
+    comment: r => { const c = { id: id(), postId: r.postId, userId: meId, text: r.text.trim(), createdAt: new Date().toISOString() }; CM.push(c); return vc(c); },
+    deleteComment: r => { CM = CM.filter(c => c.id !== r.id); return {}; },
+    saveProfile: r => { const u = U.find(x => x.id === meId); Object.assign(u, { name: r.name, klass: r.klass, bio: r.bio }, r.avatar && { avatar: files[r.avatar] }); return pub(u); },
+    changePassword: () => ({ token: 'demo' }), users: () => ({ users: U.map(pub), codes }),
+    setUser: r => { const u = U.find(x => x.id === r.id); if (r.resetPassword) return { password: 'DEMO2569' }; if (r.role) u.role = r.role; if (r.status) u.status = r.status; return {}; },
+    setCodes: () => codes = { student: 'NEW' + ++seq, teacher: 'KRUNEW' + ++seq }
+  };
+  return async (a, b) => { await new Promise(r => setTimeout(r, 80)); return H[a](b); };
+})() : null;
+
+/* ───────── เริ่มทำงาน ───────── */
+$('#demo').hidden = !DEMO;
+(async () => {
+  if (!token) return authView('login');
+  try { enter(await api('start')); }
+  catch (e) { if (token) $('#view').innerHTML = `<div class="empty"><h2>เปิดระบบไม่สำเร็จ</h2><p>${esc(e.message)}</p><button class="btn" data-act="reload">ลองอีกครั้ง</button></div>`; }
+})();
+</script>
+</body>
+</html>
